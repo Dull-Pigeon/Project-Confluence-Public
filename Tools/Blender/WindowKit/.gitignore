@@ -1,0 +1,16 @@
+# Local package builds and generated test/asset output
+/dist/
+/output/
+WindowKit_Output/
+__pycache__/
+*.py[cod]
+*.blend
+*.blend[0-9]
+*.fbx
+job_request.json
+result.json
+worker_*.log
+mesh_snapshot.json
+shading_comparison.json
+shading_diagnostics/
+validation_*/

@@ -1,0 +1,170 @@
+bl_info = {
+    "name":"Window Modular Kit", "author":"Window Modular Kit", "version":(1,1,0),
+    "blender":(5,2,3), "location":"View3D > Sidebar > Modular Kit",
+    "description":"Generate, export and validate the confirmed Window Kit from centimeter inputs",
+    "category":"Object",
+}
+
+from pathlib import Path
+import subprocess
+import bpy
+from bpy.props import EnumProperty, FloatProperty, StringProperty, PointerProperty
+from . import jobs
+from .settings import PRESETS, STANDARDS
+
+
+def apply_preset(self,context):
+    if self.preset in PRESETS:
+        p = PRESETS[self.preset]
+        self.opening_width_cm = p["opening_width"]*100
+        self.opening_height_cm = p["opening_height"]*100
+        self.sill_height_cm = p["sill_height"]*100
+
+
+class WMK_Settings(bpy.types.PropertyGroup):
+    preset: EnumProperty(name="Preset",items=[("120x140","120 x 140","Confirmed preset"),
+                         ("160x150","160 x 150","Confirmed preset"),("160x230","160 x 230","Confirmed preset"),
+                         ("CUSTOM","Custom","Enter opening dimensions in cm")],default="160x150",update=apply_preset)
+    opening_width_cm: FloatProperty(name="Opening Width (cm)",default=PRESETS["160x150"]["opening_width"]*100,precision=2,step=100,soft_min=0)
+    opening_height_cm: FloatProperty(name="Opening Height (cm)",default=PRESETS["160x150"]["opening_height"]*100,precision=2,step=100,soft_min=0)
+    sill_height_cm: FloatProperty(name="Sill Height (cm)",default=PRESETS["160x150"]["sill_height"]*100,precision=2,step=100,soft_min=0)
+    output_directory: StringProperty(name="Output Directory",subtype="DIR_PATH",default="//WindowKit_Output/")
+    output_mode: EnumProperty(name="Output Mode",items=[
+        ("PRODUCTION","Production","Validate fully; keep only the blend and three FBXs on success"),
+        ("DEBUG","Debug","Keep all reports, logs and shading diagnostics")],default="PRODUCTION")
+    last_status: StringProperty(default="READY",options={"SKIP_SAVE"})
+    last_message: StringProperty(default="",options={"SKIP_SAVE"})
+    last_directory: StringProperty(default="",options={"SKIP_SAVE"})
+    last_blend: StringProperty(default="",options={"SKIP_SAVE"})
+    last_report: StringProperty(default="",options={"SKIP_SAVE"})
+
+
+class WMK_OT_generate(bpy.types.Operator):
+    bl_idname = "modular_kit.generate_export"
+    bl_label = "Generate & Export"
+    bl_description = "Generate into a new numbered folder, export 3 FBXs and validate; current scene stays intact"
+
+    @classmethod
+    def poll(cls,context):
+        return context.scene is not None and not jobs.busy()
+
+    def execute(self,context):
+        settings = context.scene.window_modular_kit
+        try:
+            jobs.start(settings)
+        except Exception as exc:
+            settings.last_status = "FAIL" if isinstance(exc,jobs.WorkerStartError) else "INVALID"
+            settings.last_message = str(exc)
+            self.report({"ERROR"},str(exc))
+            return {"CANCELLED"}
+        if not bpy.app.background and not bpy.app.timers.is_registered(jobs.poll):
+            bpy.app.timers.register(jobs.poll,first_interval=.25)
+        self.report({"INFO"},"Window Kit started; result status appears in the panel")
+        return {"FINISHED"}
+
+
+class WMK_OT_open_result(bpy.types.Operator):
+    bl_idname = "modular_kit.open_result"
+    bl_label = "Open Result in New Blender"
+
+    def execute(self,context):
+        path = context.scene.window_modular_kit.last_blend
+        if not path or not Path(path).is_file():
+            self.report({"ERROR"},"No generated blend is available")
+            return {"CANCELLED"}
+        subprocess.Popen([bpy.app.binary_path,path])
+        return {"FINISHED"}
+
+
+class WMK_OT_open_folder(bpy.types.Operator):
+    bl_idname = "modular_kit.open_folder"
+    bl_label = "Open Output Folder"
+
+    def execute(self,context):
+        path = context.scene.window_modular_kit.last_directory
+        if not path or not Path(path).is_dir():
+            return {"CANCELLED"}
+        bpy.ops.wm.path_open(filepath=path)
+        return {"FINISHED"}
+
+
+class WMK_OT_open_report(bpy.types.Operator):
+    bl_idname = "modular_kit.open_report"
+    bl_label = "View Validation Report"
+
+    def execute(self,context):
+        path = context.scene.window_modular_kit.last_report
+        if not path or not Path(path).is_file():
+            return {"CANCELLED"}
+        text = bpy.data.texts.load(path)
+        # Open a copy of the current window for the report, preserving its 3D View.
+        previous_windows = {window.as_pointer() for window in context.window_manager.windows}
+        bpy.ops.wm.window_new()
+        new_window = next(window for window in context.window_manager.windows if window.as_pointer() not in previous_windows)
+        area = max(new_window.screen.areas,key=lambda item:item.width*item.height)
+        area.type = "TEXT_EDITOR"
+        area.spaces.active.text = text
+        return {"FINISHED"}
+
+
+class WMK_PT_panel(bpy.types.Panel):
+    bl_label = "Window Kit 1.1.0"
+    bl_idname = "WMK_PT_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Modular Kit"
+
+    def draw(self,context):
+        layout = self.layout
+        settings = context.scene.window_modular_kit
+        controls = layout.column()
+        controls.enabled = not jobs.busy()
+        controls.prop(settings,"preset")
+        dimensions = controls.column(align=True)
+        dimensions.enabled = settings.preset=="CUSTOM"
+        for field in ("opening_width_cm","opening_height_cm","sill_height_cm"):
+            dimensions.prop(settings,field)
+        fixed = controls.box()
+        fixed.label(text="Wall {:g} x {:g} x {:g} cm".format(*(STANDARDS[key]*100 for key in ("wall_width","wall_depth","wall_height"))))
+        fixed.label(text="Frame {:g} x {:g} cm | Glass {:g} mm".format(STANDARDS["frame_visible_width"]*100,STANDARDS["frame_depth"]*100,STANDARDS["glass_thickness"]*1000))
+        fixed.label(text="Bevel {:g} mm / {:g} | Smooth {:g} deg".format(STANDARDS["bevel_width"]*1000,STANDARDS["bevel_segments"],STANDARDS["smooth_angle_degrees"]))
+        controls.prop(settings,"output_directory")
+        controls.prop(settings,"output_mode")
+        controls.operator("modular_kit.generate_export",icon="EXPORT")
+        if settings.last_message:
+            result = layout.box()
+            result.label(text=settings.last_status,icon="CHECKMARK" if settings.last_status=="PASS" else "ERROR" if settings.last_status in {"FAIL","INVALID"} else "INFO")
+            # UI width is limited: wrap messages and paths instead of silently clipping.
+            import textwrap
+            for line in textwrap.wrap(settings.last_message,width=43):
+                result.label(text=line)
+            for line in textwrap.wrap(settings.last_directory,width=43,break_long_words=True):
+                result.label(text=line)
+            if settings.last_directory:
+                result.operator("modular_kit.open_folder",icon="FILE_FOLDER")
+            if settings.last_report:
+                result.operator("modular_kit.open_report",icon="TEXT")
+            if settings.last_status=="PASS" and settings.last_blend:
+                result.operator("modular_kit.open_result",icon="BLENDER")
+
+
+CLASSES = (WMK_Settings,WMK_OT_generate,WMK_OT_open_result,WMK_OT_open_folder,WMK_OT_open_report,WMK_PT_panel)
+
+
+def register():
+    for cls in CLASSES:
+        bpy.utils.register_class(cls)
+    bpy.types.Scene.window_modular_kit = PointerProperty(type=WMK_Settings)
+
+
+def unregister():
+    if bpy.app.timers.is_registered(jobs.poll):
+        bpy.app.timers.unregister(jobs.poll)
+    if hasattr(bpy.types.Scene,"window_modular_kit"):
+        del bpy.types.Scene.window_modular_kit
+    for cls in reversed(CLASSES):
+        bpy.utils.unregister_class(cls)
+
+
+if __name__=="__main__":
+    register()

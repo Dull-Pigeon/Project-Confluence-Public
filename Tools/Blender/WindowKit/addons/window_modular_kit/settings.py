@@ -1,0 +1,44 @@
+"""Confirmed project presets are the single source of fixed standards."""
+from dataclasses import asdict
+import json
+import math
+from pathlib import Path
+from .core.window_kit import Parameters
+
+ROOT = Path(__file__).resolve().parent
+VARIABLES = ("opening_width", "opening_height", "sill_height")
+PRESETS = {tag:json.loads((ROOT/"presets"/f"window_{tag}.json").read_text(encoding="utf-8-sig"))
+           for tag in ("120x140","160x150","160x230")}
+STANDARDS = {key:value for key,value in PRESETS["160x150"].items() if key not in VARIABLES}
+for tag,preset in PRESETS.items():
+    if {key:value for key,value in preset.items() if key not in VARIABLES} != STANDARDS:
+        raise RuntimeError(f"Confirmed preset {tag} disagrees with fixed standards")
+
+
+def parameters_from_cm(width,height,sill):
+    values = (width,height,sill)
+    if not all(isinstance(value,(float,int)) and math.isfinite(value) for value in values):
+        raise ValueError("Dimensions must be finite numbers / 尺寸必须是有效数字")
+    if width<=0 or height<=0:
+        raise ValueError("Opening Width and Height must be positive / 开口宽高必须大于零")
+    if sill<0:
+        raise ValueError("Sill Height cannot be negative / 窗台高度不能为负")
+    if width>=STANDARDS["wall_width"]*100:
+        raise ValueError("Opening Width must be below 200cm / 开口宽度必须小于 200cm")
+    if height+sill>=STANDARDS["wall_height"]*100:
+        raise ValueError("Height + Sill must be below 320cm, keeping a top wall / 开口顶须低于 320cm")
+    minimum_cm = 2*(STANDARDS["frame_visible_width"]+STANDARDS["bevel_width"])*100+.001
+    if min(width,height)<=minimum_cm:
+        raise ValueError(f"Opening Width and Height must exceed {minimum_cm:.3f}cm for the frame/bevel / 开口过小")
+    p = Parameters(**STANDARDS,**dict(zip(VARIABLES,(value/100 for value in values))))
+    p.validate()
+    return p
+
+
+def validate_fixed_parameters(data):
+    p = Parameters(**data)
+    p.validate()
+    actual = asdict(p)
+    if any(actual[key]!=value for key,value in STANDARDS.items()):
+        raise ValueError("Fixed standards differ from the confirmed project presets")
+    return p

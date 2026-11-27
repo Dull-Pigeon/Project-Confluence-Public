@@ -1,0 +1,21 @@
+{
+  "wall_width": 2.0,
+  "wall_depth": 0.2,
+  "wall_height": 3.2,
+  "opening_width": 1.6,
+  "opening_height": 2.3,
+  "sill_height": 0.0,
+  "frame_visible_width": 0.08,
+  "frame_depth": 0.08,
+  "frame_center_y": 0.0,
+  "frame_use_weighted_normals": true,
+  "bevel_width": 0.005,
+  "bevel_segments": 3,
+  "smooth_angle_degrees": 45.0,
+  "glass_thickness": 0.008,
+  "glass_overlap": 0.01,
+  "glass_center_offset_y": 0.0,
+  "wall_uv_cube_size": 2.0,
+  "cutter_overshoot": 0.05,
+  "uv_island_margin": 0.015
+}
