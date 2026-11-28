@@ -1,6 +1,6 @@
 # Project Confluence
 
-Project Confluence is an Unreal Engine 5 environment project exploring a climate-adaptive, high-density waterfront city. Its technical work focuses on modular architecture, asset automation, and environment technical art.
+Project Confluence is an Unreal Engine 5 environment project about a dense coastal city reshaped by long-term sea-level rise. Its technical work focuses on modular architecture, asset automation, and environment technical art.
 
 [World and Design](Documentation/World-and-Design.md) explains how the city's geography, urban structure, and architectural language shape the technical work.
 

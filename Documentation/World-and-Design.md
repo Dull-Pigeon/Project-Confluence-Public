@@ -4,21 +4,38 @@ Project Confluence is an Unreal Engine 5 environment project about a dense coast
 
 ## World Vision
 
-Confluence imagines a city built across mountainous islands. Steep slopes and limited buildable land favor compact development, inhabited terraces, and streets at different elevations. The sea shapes neighborhood boundaries, transport, and infrastructure. Long-term sea-level change, heavy rainfall, heat, humidity, and pressure to use energy efficiently shape how the district is built and maintained. Planting has practical roles in shade, cooling, and rainwater management.
+### Geography and Origins
 
-The city continues to function under those pressures. People commute, shop, and live in existing neighborhoods while buildings and infrastructure are repaired, adapted, or extended around them. The district should read as a place shaped by successive decisions over time.
+Confluence imagines a city built across mountainous islands. Steep slopes, natural terraces, river valleys, sheltered bays, and estuaries leave relatively little low-lying land suitable for development. The early city grew around natural harbors, river mouths, and coastal transport corridors. Ports, commerce, infrastructure, and dense housing occupied accessible lowlands, while smaller residential communities developed along hillside roads and terraces. Those earlier settlements remain part of the city alongside newer urban centers.
+
+### A City Reshaped by Rising Seas
+
+Long-term sea-level rise is a principal driver of the city's historical transformation. Rising water, recurring floods, erosion, saltwater intrusion, and increasing infrastructure maintenance costs gradually made parts of the lowlands harder to sustain. Some of the original harbor and coastal districts became permanently submerged. Others remained in use through flood protection, improved drainage, infrastructure upgrades, and changes to existing buildings.
+
+Population, commerce, and public services gradually concentrated on higher ground. Former hillside communities took on a larger urban role, and transport and public space evolved to connect neighborhoods at different elevations. Confluence takes place after generations of these changes. People still commute, shop, and live among older buildings, adapted infrastructure, and newer development. The scale and timescale of sea-level rise remain open in this speculative long-term setting.
+
+### Different Forms of Adaptation
+
+- **Retreat** withdraws from coastal areas that can no longer reasonably be maintained or protected.
+- **Protection** keeps viable coastal districts in use through flood defenses and infrastructure improvements.
+- **Adaptation** maintains and modifies existing buildings as environmental conditions and neighborhood needs change.
+- **Integration** brings climate response, mobility, and public space into the design of new buildings and infrastructure from the outset.
+
+These strategies coexist across the city. Heat, humidity, heavy rainfall, limited buildable land, and energy efficiency add their own constraints. Planting can provide shade and cooling and help manage rainfall.
 
 ## Urban Structure
 
-The district blockout establishes three principal terrain levels. Their intended roles organize the study of walking routes, transit access, and public space.
+The district blockout establishes three terrain levels. The 30 m, 50 m, and 70 m figures describe scene elevations. This vertical arrangement grew from the steep terrain, the changing viability of coastal land, increasing density, and the need to connect established communities with newer infrastructure. Vertical travel is part of routine trips between homes, shops, stations, and public spaces.
 
 | Terrain level | District role |
 | --- | --- |
 | Coastal terrace, 30 m | A local tram corridor and station form the waterfront arrival point. |
 | Mixed-use terrace, 50 m | The neighborhood street brings together housing, shops, and leisure. Taller commercial and entertainment buildings are planned against the slope, with low-rise dining and outdoor uses on the seaward side. |
-| Residential terrace, 70 m | Housing and small everyday shops follow the higher terrain and its local terraces. |
+| Residential terrace, 70 m | Housing and small neighborhood shops follow the higher terrain and its local terraces. |
 
-Local trams serve the island's urban corridors. A separate cross-sea railway is part of the regional transport concept. The graybox already establishes the terrain, building masses, and a provisional local tram alignment. The detailed public routes between levels remain a design study. One proposal integrates an elevator with a mixed-use building and connects its roof to the upper residential level, making the building part of the public route.
+Local trams serve the island's urban corridors. A separate cross-sea railway is part of the regional transport concept. The graybox establishes the terrain, building masses, and a provisional local tram alignment.
+
+V1 is the planned connection from the coastal arrival terrace to the mixed-use terrace. V2 connects the mixed-use terrace to the upper residential neighborhood in the district plan. The V2 proposal integrates an elevator with a mixed-use complex and uses its roof to connect to the residential level. Both connections are still being designed.
 
 ## Architectural Language
 
@@ -30,21 +47,26 @@ The three categories describe how buildings relate to the city's existing fabric
 | **Retrofitted architecture** | Keep the original grid and main volume legible. Balconies, larger openings, shading, drainage, and external access can be added where they serve a purpose. Supports, joints, and differences in finish and weathering help distinguish the additions from the original building. |
 | **Newly built architecture** | Integrate climate response, vertical access, and public space from the outset. Metal shading and planted platforms are among the design options being explored. The proposed building and elevator connection illustrates how new construction could join existing terraces. |
 
-Architectural visual development begins with a retrofit housing study on the mixed-use terrace. The study will test facade rhythm and how balconies, railings, and shading can express changes to an existing building.
+### First Retrofit Building Study
+
+The first building study is a six-storey mixed-use building on the 50 m terrace beside the proposed V2 complex. Its nominal envelope is 24 × 12 × 19.2 m. The design starts with a conventional hillside building with shops at street level and housing above. This original condition establishes the building's use, massing, structure, openings, and relationship to the street.
+
+In the retrofit proposal, V2 changes pedestrian circulation. An elevated connection gives the second floor a commercial role. The adapted program provides two commercial floors and four residential floors while retaining the primary inherited structure. Covered pedestrian arcades and alternating recessed and projecting balconies are under study. Their layout and how they meet the original structure remain open. The aim is for the building's plan, structure, joints, and materials to show what was retained and what changed.
 
 ## Design Philosophy
 
-Confluence starts from adaptation over replacement. Inherited buildings give the district continuity. Maintenance and retrofit make changing conditions visible. Connections between buildings, streets, and terraces let those different generations of construction work together. The district's identity should come from the way people use and maintain it, including at the meeting points between old and new construction.
+**Adaptation over Replacement.** Inherited buildings give the district continuity. Their continued use, maintenance, and transformation contribute to the identity of the city. Connections between buildings, streets, and terraces let different generations of construction work together, and the way these parts meet helps explain how the neighborhood has changed.
 
 ## Technical Strategy
 
-**World → System → Implementation.** A condition in the city creates a design need. A system captures what can repeat. An implementation gives the author control over what changes from building to building or site to site.
+**World → System → Implementation.** Architectural requirements start with the setting and the needs of its inhabitants. Repeated requirements can inform reusable systems. Their implementation gives the author control over the choices that vary by building or site. The accepted Building System T0 provides the starting point for architectural visual development. Further modules and system capabilities should address needs identified in the building studies.
 
 | Design need | Technical response | Status |
 | --- | --- | --- |
-| Vary building proportions and openings within a shared bay standard. | The [Modular Building System T0](Modular-Building-System.md) assembles four facades, corners, and a roof. Designers control dimensions and author each facade layout per placed instance. | T0 accepted in UE5 on November 28, 2026. Architectural detailing is the next phase. |
+| Vary building proportions and openings within a shared bay standard. | The [Modular Building System T0](Modular-Building-System.md) assembles four facades, corners, and a roof. Designers control dimensions and author each facade layout per placed instance. | T0 accepted in UE5 on November 28, 2026. |
 | Produce compatible facade parts for several opening sizes. | The [Blender Window Kit](../Tools/Blender/WindowKit/README.md) generates matching wall, frame, and glass meshes with consistent dimensions, pivots, and exports. | Implemented asset-authoring tool. |
-| Show what exposure and maintenance leave on a building. | A height-based wetness mask tests surface response at an adjustable waterline. The housing study is the next opportunity to develop reusable materials for dampness, repainting, and differences between existing fabric and later additions. | Waterline material prototype and planned housing material development. |
-| Extend the city beyond the authored district. | Future distant-city generation could reuse proven building components to vary massing, skyline, and density in response to the terrain and transport network. | Long-term direction. The production focus remains the authored district. |
+| Make the retrofit legible at street level and along elevated routes. | Develop the first building from its original structure and the proposed changes to its use and access. | Current architectural study. |
+| Show what exposure and maintenance leave on a building. | A height-based wetness mask tests surface response at an adjustable waterline. The retrofit study will inform reusable materials for dampness, repainting, and differences between the existing fabric and later additions, followed by lighting and atmosphere studies. | Waterline material prototype. Building materials, lighting, and atmosphere are planned work. |
+| Extend the city beyond the authored district. | The distant Megacity could reuse proven building components to vary massing, skyline, and density in response to terrain and transport. | Long-term city-scale generation direction. |
 
 [Technical Foundations and Coastal District Blockout](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-from-prototypes-to-district-blockout/)
