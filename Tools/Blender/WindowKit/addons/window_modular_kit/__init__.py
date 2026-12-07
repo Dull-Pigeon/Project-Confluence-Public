@@ -1,5 +1,5 @@
 bl_info = {
-    "name":"Window Modular Kit", "author":"Window Modular Kit", "version":(1,1,0),
+    "name":"Window Modular Kit", "author":"Window Modular Kit", "version":(2,1,1),
     "blender":(5,2,3), "location":"View3D > Sidebar > Modular Kit",
     "description":"Generate, export and validate the confirmed Window Kit from centimeter inputs",
     "category":"Object",
@@ -28,7 +28,7 @@ class WMK_Settings(bpy.types.PropertyGroup):
     opening_width_cm: FloatProperty(name="Opening Width (cm)",default=PRESETS["160x150"]["opening_width"]*100,precision=2,step=100,soft_min=0)
     opening_height_cm: FloatProperty(name="Opening Height (cm)",default=PRESETS["160x150"]["opening_height"]*100,precision=2,step=100,soft_min=0)
     sill_height_cm: FloatProperty(name="Sill Height (cm)",default=PRESETS["160x150"]["sill_height"]*100,precision=2,step=100,soft_min=0)
-    output_directory: StringProperty(name="Output Directory",subtype="DIR_PATH",default="//WindowKit_Output/")
+    output_directory: StringProperty(name="Output Directory",subtype="DIR_PATH",default="//WindowKit_CornerPivot/")
     output_mode: EnumProperty(name="Output Mode",items=[
         ("PRODUCTION","Production","Validate fully; keep only the blend and three FBXs on success"),
         ("DEBUG","Debug","Keep all reports, logs and shading diagnostics")],default="PRODUCTION")
@@ -108,7 +108,7 @@ class WMK_OT_open_report(bpy.types.Operator):
 
 
 class WMK_PT_panel(bpy.types.Panel):
-    bl_label = "Window Kit 1.1.0"
+    bl_label = "Window Kit " + ".".join(map(str,bl_info["version"]))
     bl_idname = "WMK_PT_panel"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"

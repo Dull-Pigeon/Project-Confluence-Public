@@ -1,4 +1,4 @@
-"""Blender 5.2.3 regression for installation, output modes and the reviewed 160x150 asset."""
+"""Regression for R02 corner pivots, assembly and output modes."""
 import argparse
 import hashlib
 import importlib
@@ -7,11 +7,9 @@ from pathlib import Path
 import sys
 import time
 import traceback
-import zipfile
 import bpy
-
-ASSETS = {"SM_Wall_200_Window_160x150.fbx", "SM_Window_Frame_160x150.fbx",
-          "SM_Window_Glass_160x150.fbx", "Window_Modular_Kit_160x150_R01.blend"}
+from mathutils import Matrix
+from mathutils.kdtree import KDTree
 
 
 def digest(path):
@@ -37,9 +35,8 @@ def compare(a,b,path=""):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output",required=True,type=Path)
-    parser.add_argument("--baseline",type=Path)
+    parser.add_argument("--baselines",type=Path,help="Root containing the three R01 size or historical run directories")
     parser.add_argument("--package",type=Path)
-    parser.add_argument("--previous-package",type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     output = args.output.resolve()
     output.mkdir(exist_ok=False)
@@ -66,14 +63,10 @@ def main():
             addon = importlib.import_module("window_modular_kit")
             addon.register()
         from window_modular_kit.snapshot import scene_snapshot
-        assert addon.bl_info["version"]==(1,1,0)
-        if args.previous_package:
-            with zipfile.ZipFile(args.previous_package) as old:
-                for name in old.namelist():
-                    relative=Path(name).relative_to("window_modular_kit")
-                    if relative.parts[0] in ("core","presets") or str(relative) in ("settings.py","snapshot.py"):
-                        assert old.read(name)==(root/"addons/window_modular_kit"/relative).read_bytes(),name
-            check("modeling_validation_UV_shading_export_presets_byte_unchanged")
+        from window_modular_kit.core.window_kit import asset_names, blend_filename, corner_offset
+        from window_modular_kit.settings import PRESETS, parameters_from_cm
+        assert addon.bl_info["version"]==(2,1,1)
+        app_version = addon.bl_info["version"]
         settings = bpy.context.scene.window_modular_kit
         assert settings.output_mode=="PRODUCTION"
         settings.preset="160x150"
@@ -116,13 +109,15 @@ def main():
             assert settings.last_status=="PASS",settings.last_message
             assert "52 checks" in settings.last_message,settings.last_message
             assert Path(settings.last_blend).is_file()
+            p = parameters_from_cm(settings.opening_width_cm,settings.opening_height_cm,settings.sill_height_cm)
+            assets = {name+".fbx" for name in asset_names(p)} | {blend_filename(p)}
             names={p.name for p in directory.iterdir()}
             if mode=="PRODUCTION":
-                assert names==ASSETS,names
+                assert names==assets,names
                 assert settings.last_report==""
                 check("production_exactly_four_assets_and_PASS")
             else:
-                assert ASSETS<=names
+                assert assets<=names
                 for name in ("manifest.json","parameters.json","result.json","worker_stdout.log","worker_stderr.log",
                              "shading_diagnostics","validation_0001","mesh_snapshot.json","job_request.json"):
                     assert (directory/name).exists(),name
@@ -137,10 +132,13 @@ def main():
         production=run("PRODUCTION")
         production_hashes={p.name:digest(p) for p in production.iterdir()}
         debug=run("DEBUG")
-        repeat=run("PRODUCTION")
-        assert repeat!=production
+        other_runs = {}
+        for preset in ("160x230","120x140"):
+            settings.preset = preset
+            other_runs[preset] = run("PRODUCTION")
+        assert len(set(other_runs.values()) | {production,debug})==4
         assert production_hashes=={p.name:digest(p) for p in production.iterdir()}
-        check("repeat_uses_new_number_without_overwriting_previous_run")
+        check("all_presets_and_repeated_spec_use_new_numbers_without_overwrite")
         # A real worker failure: corrupt a fixed standard in this new test request before launch.
         actual_popen=addon.jobs.subprocess.Popen
         def corrupt_request(command,**kwargs):
@@ -180,34 +178,96 @@ def main():
         else:
             addon.unregister()
         addon=None
-        baseline_hash=digest(args.baseline) if args.baseline else None
-        if args.baseline:
-            bpy.ops.wm.open_mainfile(filepath=str(args.baseline.resolve()))
-            baseline=scene_snapshot()
-        else:
-            baseline=None
-        snapshots=[]
-        for directory in (production,debug):
-            bpy.ops.wm.open_mainfile(filepath=str(directory/"Window_Modular_Kit_160x150_R01.blend"))
-            snapshot=scene_snapshot()
-            assert set(bpy.data.collections.keys())>={"SOURCE","EXPORT","HELPERS"}
-            for source,export in (("SRC_Wall","SM_Wall_200_Window_160x150"),("SRC_Frame","SM_Window_Frame_160x150"),
-                                  ("SRC_Glass","SM_Window_Glass_160x150")):
-                assert bpy.data.objects[source].data!=bpy.data.objects[export].data
+        from window_modular_kit.core.window_kit import Parameters
+
+        def material_slots():
+            return {obj.name:([slot.material.name if slot.material else None for slot in obj.material_slots],
+                              [poly.material_index for poly in obj.data.polygons])
+                    for name in ("SOURCE","EXPORT") for obj in bpy.data.collections[name].objects}
+
+        runs = {"160x150":(production,debug), **{tag:(directory,) for tag,directory in other_runs.items()}}
+        for tag,directories in runs.items():
+            p = Parameters(**PRESETS[tag])
+            offset = corner_offset(p)
+            baseline = None
+            smart_uv_changes = {}
+            if args.baselines:
+                matches = [path for path in args.baselines.glob(f"*_window_{tag}_r01/Window_Modular_Kit_{tag}_R01.blend")]
+                matches.extend(args.baselines.glob(f"{tag}/Window_Modular_Kit_{tag}_R01.blend"))
+                assert len(matches)==1,matches
+                reference = matches[0].resolve()
+                reference_hash = digest(reference)
+                bpy.ops.wm.open_mainfile(filepath=str(reference))
+                baseline, slots = scene_snapshot(), material_slots()
+                wall_name = asset_names(p)[0]
+                old_wall_name = f"SM_Wall_{round(p.wall_width * 100)}_Window_{tag}"
+                if old_wall_name in baseline["EXPORT"]:
+                    baseline["EXPORT"][wall_name] = baseline["EXPORT"].pop(old_wall_name)
+                    slots[wall_name] = slots.pop(old_wall_name)
+                for group in baseline.values():
+                    for obj in group.values() if isinstance(group,dict) else group:
+                        for vertex in obj["vertices"]:
+                            for axis in range(3):
+                                vertex[axis] += offset[axis]
+            snapshots = []
+            for directory in directories:
+                bpy.ops.wm.open_mainfile(filepath=str(directory/blend_filename(p)))
+                snapshot = scene_snapshot()
+                snapshots.append(snapshot)
+                exports = [bpy.data.objects[name] for name in asset_names(p)]
+                for source,export in zip(("SRC_Wall","SRC_Frame","SRC_Glass"),exports):
+                    assert bpy.data.objects[source].data!=export.data
+                    assert export.matrix_world==Matrix.Identity(4)
+                if baseline is not None:
+                    if bpy.app.version >= (5,3,0):
+                        # Smart Project can repack islands across Blender releases.
+                        # The worker still checks UV bounds, overlap and degeneracy.
+                        # Wall and glass UVs still match, as do all non-UV data.
+                        frame_name = asset_names(p)[1]
+                        old_frame = baseline["EXPORT"][frame_name]
+                        old_uv = old_frame["uv"]
+                        new_uv = snapshot["EXPORT"][frame_name]["uv"]
+                        assert old_uv.keys()==new_uv.keys()
+                        deviations = []
+                        for layer in old_uv:
+                            assert len(old_uv[layer])==len(new_uv[layer])
+                            deviations.extend(abs(a-b) for old,new in zip(old_uv[layer],new_uv[layer])
+                                              for a,b in zip(old,new))
+                        smart_uv_changes[frame_name] = max(deviations,default=0)
+                        expected = {**baseline,"EXPORT":{**baseline["EXPORT"],
+                                    frame_name:{**old_frame,"uv":new_uv}}}
+                    else:
+                        expected = baseline
+                    compare(expected,snapshot)
+                    assert slots==material_slots()
+                # Compare each member of three assembled modules against the same placement.
+                # Rotated placements also expose accidentally shifted object origins.
+                for number in range(3):
+                    translation = Matrix.Translation((number*p.wall_width,0,0))
+                    wall_x = [(translation @ vertex.co).x for vertex in exports[0].data.vertices]
+                    compare([number*p.wall_width,(number+1)*p.wall_width],[min(wall_x),max(wall_x)])
+                placement = Matrix.Translation((4,3,1)) @ Matrix.Rotation(.73,4,"Z")
+                depsgraph = bpy.context.evaluated_depsgraph_get()
+                for source,export in zip(("SRC_Wall","SRC_Frame","SRC_Glass"),exports):
+                    evaluated = bpy.data.objects[source].evaluated_get(depsgraph)
+                    assert len(evaluated.data.vertices)==len(export.data.vertices)
+                    positions = KDTree(len(export.data.vertices))
+                    for vertex in export.data.vertices:
+                        positions.insert(placement @ export.matrix_world @ vertex.co,vertex.index)
+                    positions.balance()
+                    for vertex in evaluated.data.vertices:
+                        assert positions.find(placement @ evaluated.matrix_world @ vertex.co)[2]<=1e-5
+            if len(snapshots)==2:
+                compare(*snapshots)
             if baseline is not None:
-                compare(baseline,snapshot)
-            snapshots.append(snapshot)
-        compare(*snapshots)
-        check("production_debug_geometry_UV_normals_transforms_modifiers_identical")
-        check("editable_SOURCE_and_independent_EXPORT_reopen_successfully")
-        if baseline is not None:
-            assert digest(args.baseline)==baseline_hash
-            check("approved_baseline_matches_geometry_UV_normals_and_modifiers")
+                assert digest(reference)==reference_hash
+            check(tag+"/corner_pivots_assembly_and_SOURCE_EXPORT_match",{
+                "compared_to_R01":baseline is not None,"smart_uv_max_delta_from_R01":smart_uv_changes})
         for p,old_hash in previous.items():
             assert digest(p)==old_hash,p
         check("all_historical_blend_and_FBX_hashes_preserved",len(previous))
         report["status"]="PASS"
-        report["version"]="1.1.0"
+        report["version"]=".".join(map(str,app_version))
         report["unverified"]=["UE5 import, materials, collision and lighting", "GUI observation is recorded separately"]
     except Exception:
         report["error"]=traceback.format_exc()
@@ -220,7 +280,7 @@ def main():
                 addon.unregister()
         with (output/"regression_report.json").open("x",encoding="utf-8") as stream:
             json.dump(report,stream,indent=2)
-    print("WINDOW_KIT_110_REGRESSION_PASS",flush=True)
+    print("WINDOW_KIT_R02_REGRESSION_PASS",flush=True)
 
 
 if __name__=="__main__":

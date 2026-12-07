@@ -12,7 +12,8 @@ sys.path.insert(0,str(PACKAGE.parent))
 sys.path.insert(0,str(PACKAGE/"core"))
 from window_modular_kit.settings import validate_fixed_parameters
 from window_modular_kit.snapshot import scene_snapshot
-from window_kit import build, asset_names, blend_filename, FBX_SETTINGS, check_runtime, select_only
+from window_kit import (FBX_SETTINGS, PIVOT_CONVENTION, REVISION, asset_names, blend_filename,
+                        build, check_runtime, select_only)
 from generate_window import write_json
 from shading_probe import measure
 import validate_window
@@ -89,7 +90,8 @@ def generate(p,run,request):
     files = [blend,run/"parameters.json",run/"shading_comparison.json",run/"mesh_snapshot.json"]
     files += [run/(name+".fbx") for name in asset_names(p)]
     write_json(run/"manifest.json",{
-        "status":"GENERATED_NOT_VALIDATED","workflow":"BLENDER_NATIVE_UI","revision":"01",
+        "status":"GENERATED_NOT_VALIDATED","workflow":"BLENDER_NATIVE_UI","revision":REVISION,
+        "pivot":PIVOT_CONVENTION,
         "blend_file":blend.name,"parameters":asdict(p),"asset_names":list(asset_names(p)),
         "fbx_settings":{k:sorted(v) if isinstance(v,set) else v for k,v in FBX_SETTINGS.items()},
         "weighted_normal_justification":evidence,"blender_version":bpy.app.version_string,

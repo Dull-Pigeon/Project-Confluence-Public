@@ -16,10 +16,12 @@ import bpy
 import bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from window_kit import (Parameters, NAMES, REVISION, BLEND_FILENAME, check_runtime,
-                        make_wall, new_collection, select_only, asset_names, asset_tag, blend_filename)
+from window_kit import (Parameters, NAMES, REVISION, BLEND_FILENAME, PIVOT_CONVENTION, check_runtime,
+                        make_wall, new_collection, select_only, asset_names, asset_tag, blend_filename,
+                        corner_offset)
 
 TOL = {"length_m":1e-5,"transform":1e-6,"normal":2e-4,
        "triangle_area_m2":1e-12,"uv_triangle_area":1e-12,
@@ -53,9 +55,11 @@ def compare_bounds(actual,expected):
     return {"min_m":actual[0],"max_m":actual[1],"dimensions_m":[b-a for a,b in zip(*actual)]}
 
 
-def tree_for(obj,mesh=None):
+def tree_for(obj,p,mesh=None):
+    # Reuse the reviewed probe positions in the original centered basis.
     mesh = mesh or obj.data
-    return BVHTree.FromPolygons([obj.matrix_world @ v.co for v in mesh.vertices],
+    offset = corner_offset(p)
+    return BVHTree.FromPolygons([obj.matrix_world @ v.co - offset for v in mesh.vertices],
                                [tuple(face.vertices) for face in mesh.polygons],all_triangles=False,epsilon=0.0)
 
 
@@ -187,6 +191,9 @@ def cube_uv_projection_check(obj,p):
     require(bool(obj.data.uv_layers),"No UV map for Cube Projection")
     original = [tuple(item.uv) for item in obj.data.uv_layers.active.data]
     mesh = obj.data.copy()
+    offset = corner_offset(p)
+    for vertex in mesh.vertices:
+        vertex.co -= offset
     clone = bpy.data.objects.new("TEST_CubeProjection_Recompute",mesh)
     bpy.context.scene.collection.objects.link(clone)
     try:
@@ -249,7 +256,7 @@ def origin_scale(obj):
 
 def opening_measurements(obj,p,mesh=None,floor=None):
     floor = p.sill_height==0 if floor is None else floor
-    tree = tree_for(obj,mesh)
+    tree = tree_for(obj,p,mesh)
     zc = p.sill_height+p.opening_height/2
     left,right = ray(tree,(0,0,zc),(-1,0,0)),ray(tree,(0,0,zc),(1,0,0))
     top = ray(tree,(0,0,zc),(0,0,1))
@@ -399,12 +406,12 @@ def weighted_normal_evidence(run,manifest,p):
 
 def wall_modular_edges(obj,p):
     vertices = [v.co for v in obj.data.vertices]
-    for x in (-p.wall_width/2,p.wall_width/2):
-        for y in (-p.wall_depth/2,p.wall_depth/2):
+    for x in (0,p.wall_width):
+        for y in (0,p.wall_depth):
             for z in (0,p.wall_height):
                 require(any((v-Vector((x,y,z))).length<TOL["length_m"] for v in vertices),
                         f"Square module corner missing: {(x,y,z)}")
-    tree = tree_for(obj)
+    tree = tree_for(obj,p)
     checks = 0
     # Probe the full side planes very close to their outside perimeter; a bevel fails.
     for side in (-1,1):
@@ -442,7 +449,7 @@ def smooth_check(obj,p):
 
 
 def frame_measurements(obj,p):
-    tree = tree_for(obj)
+    tree = tree_for(obj,p)
     zc = p.sill_height+p.opening_height/2
     yc = p.frame_front+p.frame_depth/2
     inner_x = ray(tree,(0,yc,zc),(1,0,0))
@@ -455,7 +462,8 @@ def frame_measurements(obj,p):
     near(outer_x.x-inner_x.x,p.frame_visible_width)
     near(bottom.z,p.sill_height+p.frame_visible_width)
     near(top.z,p.sill_height+p.opening_height-p.frame_visible_width)
-    points = [v.co for v in obj.data.vertices]
+    offset = corner_offset(p)
+    points = [v.co - offset for v in obj.data.vertices]
     for x,y in ((p.opening_width/2,p.frame_front+p.bevel_width),
                 (p.opening_width/2-p.bevel_width,p.frame_front)):
         require(any(abs(v.x-x)<TOL["length_m"] and abs(v.y-y)<TOL["length_m"] for v in points),
@@ -482,14 +490,17 @@ def frame_measurements(obj,p):
         require(front is not None and back is not None,"Frame rail front/back surface absent")
         near(front.y,p.frame_front)
         near(back.y,p.frame_front+p.frame_depth)
-        thickness_samples.append({"front_y_m":front.y,"back_y_m":back.y,"thickness_m":back.y-front.y})
+        thickness_samples.append({"front_y_m":front.y+offset.y,"back_y_m":back.y+offset.y,
+                                  "thickness_m":back.y-front.y})
     return {"nominal_visible_rail_width_m":outer_x.x-inner_x.x,
             "inner_aperture_m":[2*inner_x.x,top.z-bottom.z],"bevel_cross_section_vertices":len(section),
-            "four_rail_thickness_probes":thickness_samples,"center_y_m":yc}
+            "four_rail_thickness_probes":thickness_samples,"center_y_m":yc+offset.y}
 
 
 def glass_measurements(obj,p):
-    lo,hi = bounds(obj)
+    local_lo,local_hi = bounds(obj)
+    offset = corner_offset(p)
+    lo,hi = Vector(local_lo) - offset, Vector(local_hi) - offset
     near(hi[1]-lo[1],p.glass_thickness)
     inner_x = p.opening_width/2-p.frame_visible_width
     inner_lo = p.sill_height+p.frame_visible_width
@@ -505,13 +516,13 @@ def glass_measurements(obj,p):
     wall_reveal_back = p.wall_depth/2-(p.frame_front+p.frame_depth)
     require(min(wall_reveal_front,wall_reveal_back)>TOL["length_m"],"Frame not recessed within centered wall")
     return {"thickness_m":hi[1]-lo[1],"rail_overlaps_m":overlaps,
-            "y_range_m":[lo[1],hi[1]],"center_y_m":(lo[1]+hi[1])/2,
+            "y_range_m":[local_lo[1],local_hi[1]],"center_y_m":(local_lo[1]+local_hi[1])/2,
             "front_surface_recess_m":front_gap,"back_surface_clearance_m":back_gap,
             "wall_reveals_front_back_m":[wall_reveal_front,wall_reveal_back],
             "intended_intersection":"Only hidden glass edges are buried in the frame rails"}
 
 
-def fbx_metadata(path):
+def fbx_metadata(path,expected_vertices):
     from io_scene_fbx.parse_fbx import parse
     root,version = parse(str(path))
     settings = next(c for c in root.elems if c.id==b"GlobalSettings")
@@ -519,9 +530,38 @@ def fbx_metadata(path):
     values = {p.props[0].decode():(p.props[-1].decode() if isinstance(p.props[-1],bytes) else p.props[-1])
               for p in props.elems if p.id==b"P"}
     near(values["UnitScaleFactor"],100,1e-6)  # FBX centimeters per authored meter.
-    require(values["UpAxis"]==2 and values["UpAxisSign"]==1,"FBX is not +Z up")
-    require(values["FrontAxis"]==1,"FBX front axis is not Y")
-    return {"fbx_version":version,"global_settings":values}
+    axes = tuple(values[key] for key in ("UpAxis","UpAxisSign","FrontAxis","FrontAxisSign","CoordAxis","CoordAxisSign"))
+    require(axes==(2,1,1,1,0,-1),"FBX axes differ from the reviewed R01 exporter")
+    objects = next(c for c in root.elems if c.id==b"Objects")
+    model, = [c for c in objects.elems if c.id==b"Model"]
+    geometry, = [c for c in objects.elems if c.id==b"Geometry"]
+    properties = next(c for c in model.elems if c.id==b"Properties70")
+    model_properties = {entry.props[0]:entry.props[4:] for entry in properties.elems if entry.id==b"P"}
+    transforms = {}
+    for name in ("Lcl Translation","Lcl Rotation","Lcl Scaling","GeometricTranslation","GeometricRotation",
+                 "GeometricScaling","PreRotation","PostRotation","RotationPivot","ScalingPivot",
+                 "RotationOffset","ScalingOffset"):
+        default = (1,1,1) if name.endswith("Scaling") else (0,0,0)
+        # Blender already wrote this axis conversion for R01 with -Y forward.
+        expected = (0,0,180) if name=="Lcl Rotation" else default
+        actual = model_properties.get(name.encode(),default)
+        require(len(actual)==3,f"Invalid FBX {name}")
+        for a,e in zip(actual,expected):
+            if name=="Lcl Rotation":
+                near((a-e+180)%360-180,0,1e-4)
+            else:
+                near(a,e,TOL["transform"])
+        transforms[name] = list(actual)
+    coordinates = next(c.props[0] for c in geometry.elems if c.id==b"Vertices")
+    require(len(coordinates)==3*len(expected_vertices),"FBX control point count differs from EXPORT")
+    # Compare in exporter vertex order before any axis or node conversion by an importer.
+    for index,expected in enumerate(expected_vertices):
+        for a,e in zip(coordinates[3*index:3*index+3],expected):
+            near(a,e)
+    return {"fbx_version":version,"global_settings":values,"node_transforms":transforms,
+            "matching_mesh_control_points":len(expected_vertices),
+            "control_point_bounds_m":[[min(coordinates[i::3]) for i in range(3)],
+                                      [max(coordinates[i::3]) for i in range(3)]]}
 
 
 def main():
@@ -565,6 +605,7 @@ def main():
         check("runtime_exact_version_and_API",lambda:(check_runtime(),{"version":bpy.app.version_string,"build_hash":bpy.app.build_hash.decode()})[1])
         manifest = json.loads((run/"manifest.json").read_text(encoding="utf-8"))
         require(manifest.get("revision")==REVISION,"Use the archived validator for earlier revisions")
+        require(manifest.get("pivot")==PIVOT_CONVENTION,"Unexpected manifest pivot convention")
         p = Parameters(**json.loads((run/"parameters.json").read_text(encoding="utf-8")))
         p.validate()
         NAMES = asset_names(p)
@@ -598,6 +639,7 @@ def main():
             require(all(o.hide_get() and o.hide_render for o in exports),"EXPORT must be hidden to avoid duplicate surfaces in saved scene")
             require(json.loads(bpy.context.scene["window_parameters_json"])==manifest["parameters"],"Embedded parameters differ")
             require(bpy.context.scene.get("window_kit_revision")==REVISION,"Saved scene revision mismatch")
+            require(bpy.context.scene.get("window_kit_pivot")==PIVOT_CONVENTION,"Saved scene pivot mismatch")
             require({"window_kit.py","generate_window.py","validate_window.py","parameters.json"}<=set(bpy.data.texts.keys()),"Embedded reproducibility sources missing")
             near(bpy.context.scene.unit_settings.scale_length,1)
             require(bpy.context.scene.unit_settings.system=="METRIC","Scene not metric")
@@ -618,6 +660,8 @@ def main():
                       [p.opening_width/2,p.frame_front+p.frame_depth,p.sill_height+p.opening_height]),
             NAMES[2]:([-p.opening_width/2+p.frame_visible_width-p.glass_overlap,p.glass_y-p.glass_thickness/2,p.sill_height+p.frame_visible_width-p.glass_overlap],
                       [p.opening_width/2-p.frame_visible_width+p.glass_overlap,p.glass_y+p.glass_thickness/2,p.sill_height+p.opening_height-p.frame_visible_width+p.glass_overlap])}
+        offset = corner_offset(p)
+        expected = {name:[list(Vector(point) + offset) for point in pair] for name,pair in expected.items()}
         report["asset_measurements"] = {}
         for name,source_name in zip(NAMES,("SRC_Wall","SRC_Frame","SRC_Glass")):
             obj = bpy.data.objects[name]
@@ -626,13 +670,13 @@ def main():
             check(name+"/manifold_winding_normals",lambda obj=obj:geometry_quality(obj))
             uv = check(name+"/UV0_policy_degeneracy_overlap",lambda obj=obj,name=name:uv_quality(obj.data,tiled_cube=name==NAMES[0]))
             method = check(name+"/UV_projection_method_and_settings",lambda obj=obj:uv_method_check(obj,p))
-            modifiers = check(source_name+"/R01_modifier_policy",lambda source_name=source_name:modifier_policy(bpy.data.objects[source_name],p))
+            modifiers = check(source_name+"/modifier_policy",lambda source_name=source_name:modifier_policy(bpy.data.objects[source_name],p))
             report["asset_measurements"][name] = {"transforms":transforms,"bounds":dimensions,"UV":uv,"UV_projection":method,"source_modifiers":modifiers,"export_modifiers":[]}
         check("wall/measured_opening_and_through_depth",lambda:opening_measurements(bpy.data.objects[NAMES[0]],p))
         check("wall/exact_subtracted_volume_no_threshold",lambda:wall_exact_volume(bpy.data.objects[NAMES[0]],p))
         def measured_top():
             obj = bpy.data.objects[NAMES[0]]
-            hit = ray(tree_for(obj),(0,0,p.sill_height+p.opening_height/2),(0,0,1))
+            hit = ray(tree_for(obj,p),(0,0,p.sill_height+p.opening_height/2),(0,0,1))
             require(hit is not None,"Opening top absent")
             near(hit.z,p.sill_height+p.opening_height)
             return {"top_z_m":hit.z,"requested_top_z_m":p.sill_height+p.opening_height}
@@ -653,11 +697,15 @@ def main():
                 def source_export_match(mesh=mesh,export_name=export_name):
                     exported = bpy.data.objects[export_name].data
                     require(len(mesh.vertices)==len(exported.vertices) and len(mesh.polygons)==len(exported.polygons),"Evaluated source and EXPORT topology counts differ")
-                    src = sorted(tuple(v.co) for v in mesh.vertices)
-                    dst = sorted(tuple(v.co) for v in exported.vertices)
-                    error = max(abs(a-b) for x,y in zip(src,dst) for a,b in zip(x,y))
+                    def max_distance(source,target):
+                        tree = KDTree(len(target.vertices))
+                        for vertex in target.vertices:
+                            tree.insert(vertex.co,vertex.index)
+                        tree.balance()
+                        return max(tree.find(vertex.co)[2] for vertex in source.vertices)
+                    error = max(max_distance(mesh,exported),max_distance(exported,mesh))
                     require(error<TOL["length_m"],"Evaluated source and EXPORT coordinates differ")
-                    return {"maximum_vertex_coordinate_error_m":error,"vertex_count":len(src)}
+                    return {"maximum_vertex_coordinate_error_m":error,"vertex_count":len(mesh.vertices)}
                 check(name+"/evaluated_source_matches_EXPORT",source_export_match)
                 if name=="SRC_Wall":
                     check(name+"/editable_boolean_and_cutter",lambda:check_boolean(obj,p))
@@ -671,6 +719,10 @@ def main():
             mesh = None
             try:
                 obj,cutter = make_wall(floor_p,collection,helpers,"TEST_Wall_Floor")
+                for item in (obj,cutter):
+                    for vertex in item.data.vertices:
+                        vertex.co += offset
+                    item.data.update()
                 lo,hi = bounds(cutter)
                 require(lo[2]<-TOL["length_m"],"Zero-sill cutter does not cross floor")
                 mesh = evaluated_mesh(obj)
@@ -687,13 +739,15 @@ def main():
                         bpy.data.objects.remove(obj,do_unlink=True)
                     bpy.data.collections.remove(coll)
         check("regression/zero_sill_no_bottom_sliver_temporary_only",floor_regression)
+        export_vertices = {name:[tuple(v.co) for v in bpy.data.objects[name].data.vertices] for name in NAMES}
         # Remove the loaded scene's objects from this unsaved validation process so imported
         # names cannot acquire .001 suffixes. On-disk source remains untouched.
         for obj in list(bpy.data.objects):
             bpy.data.objects.remove(obj,do_unlink=True)
         for name in NAMES:
             path = run/(name+".fbx")
-            check(name+"/FBX_binary_units_axes",lambda path=path:fbx_metadata(path))
+            check(name+"/FBX_binary_units_axes_legacy_rotation_and_corner_local_vertices",
+                  lambda path=path,name=name:fbx_metadata(path,export_vertices[name]))
             def roundtrip(name=name,path=path):
                 result = bpy.ops.import_scene.fbx(filepath=str(path),global_scale=1.0,
                            use_manual_orientation=False,bake_space_transform=False,
@@ -745,7 +799,7 @@ def main():
         uv = "Cube 2.0; Scale/Clip Off; tiling overlap allowed" if item["UV_projection"]["method"]=="CUBE" else "Smart Project; unique 0-1"
         lines.append(f"| {name} | {size} | {y_range} | (0,0,0) / (1,1,1) | {uv} | {modifiers} | None (baked) |")
     lines += ["", "Wall Cube UV0 is for tiling materials, not lightmaps. Projection overlap and UVs outside 0-1 are intentional.",
-              "All objects use shared world-zero origins; geometry positions were authored in mesh coordinates.",
+              "Wall, frame and glass share the bottom exterior start corner of the full wall at world zero.",
               "", "Tolerances:","```json",json.dumps(TOL,indent=2),"```",""]
     lines += [f"- {c['status']}: {c['name']}"+(": "+c.get("error","") if c["status"]=="FAIL" else "") for c in report["checks"]]
     lines += ["", "Unverified items:"]+[f"- {item['status']}: {item['item']}" for item in report["unverified"]]
@@ -765,7 +819,7 @@ def check_boolean(obj,p):
     require(cutter is not None and cutter.name not in asset_names(p),"Boolean cutter is invalid")
     require(cutter.hide_get() and cutter.hide_render,"Cutter must be hidden")
     lo,hi = bounds(cutter)
-    require(lo[1]<-p.wall_depth/2 and hi[1]>p.wall_depth/2,"Cutter does not cross full wall depth")
+    require(lo[1]<0 and hi[1]>p.wall_depth,"Cutter does not cross full wall depth")
     if p.sill_height==0:
         near(lo[2],-p.cutter_overshoot)
         require(lo[2]<0,"Floor cutter must cross wall bottom")

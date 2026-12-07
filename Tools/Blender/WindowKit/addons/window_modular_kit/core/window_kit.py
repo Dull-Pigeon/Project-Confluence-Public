@@ -1,18 +1,20 @@
-"""Blender 5.2.3 LTS window construction. All geometry is in meters.
+"""Window construction for Blender 5.2.3 LTS and 5.3.0. All geometry is in meters.
 
 No file writes on import. Scene operations affect only the launched Blender process.
-X = width, Y = depth (front = -Y), Z = up. All mesh origins stay at world zero.
+X = width from the start edge, +Y = inward from the exterior face, +Z = up.
+Wall, frame and glass share the wall's bottom exterior corner at world zero.
 """
 from dataclasses import dataclass, asdict
 import math
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
-REQUIRED_VERSION = (5, 2, 3)
-REVISION = "01"
-BLEND_FILENAME = "Window_Modular_Kit_160x150_R01.blend"
-NAMES = ("SM_Wall_200_Window_160x150", "SM_Window_Frame_160x150",
+SUPPORTED_VERSIONS = {(5, 2, 3), (5, 3, 0)}
+REVISION = "02"
+BLEND_FILENAME = f"Window_Modular_Kit_160x150_R{REVISION}.blend"
+PIVOT_CONVENTION = "BOTTOM_EXTERIOR_START_CORNER"
+NAMES = ("SM_Wall_Window_160x150", "SM_Window_Frame_160x150",
          "SM_Window_Glass_160x150")
 FBX_SETTINGS = dict(use_selection=True, object_types={"MESH"}, global_scale=1.0,
                     apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
@@ -35,7 +37,7 @@ def asset_tag(p):
 
 def asset_names(p):
     tag = asset_tag(p)
-    return (f"SM_Wall_{round(p.wall_width * 100)}_Window_{tag}",
+    return (f"SM_Wall_Window_{tag}",
             f"SM_Window_Frame_{tag}", f"SM_Window_Glass_{tag}")
 
 
@@ -127,8 +129,8 @@ class Parameters:
 
 
 def check_runtime():
-    if bpy.app.version != REQUIRED_VERSION or bpy.app.version_cycle != "release":
-        raise RuntimeError(f"Requires Blender 5.2.3 LTS release; got {bpy.app.version_string}")
+    if bpy.app.version not in SUPPORTED_VERSIONS or bpy.app.version_cycle != "release":
+        raise RuntimeError(f"Requires Blender 5.2.3 LTS or 5.3.0 release; got {bpy.app.version_string}")
     for op in (bpy.ops.object.shade_auto_smooth, bpy.ops.object.shade_smooth_by_angle,
                bpy.ops.export_scene.fbx, bpy.ops.import_scene.fbx, bpy.ops.uv.cube_project):
         op.get_rna_type()
@@ -287,8 +289,11 @@ def export_copy(source, name, collection, p):
     return obj
 
 
-def configure_view():
-    from mathutils import Quaternion
+def corner_offset(p):
+    return Vector((p.wall_width / 2, p.wall_depth / 2, 0))
+
+
+def configure_view(offset):
     # Three-quarter view from front (-Y), default solid material colors.
     direction = Vector((4.2, -7.5, 4.0)) - Vector((0,0,1.6))
     for screen in bpy.data.screens:
@@ -296,7 +301,7 @@ def configure_view():
             if area.type == "VIEW_3D":
                 space = area.spaces.active
                 space.region_3d.view_rotation = direction.to_track_quat("Z", "Y")
-                space.region_3d.view_location = (0,0,1.6)
+                space.region_3d.view_location = Vector((0,0,1.6)) + offset
                 space.region_3d.view_distance = 5.8
                 space.clip_end = 100
                 space.shading.color_type = "MATERIAL"
@@ -323,8 +328,17 @@ def build(p):
     for obj, mat in zip(sources,mats):
         obj.data.materials.append(mat)
     copies = [export_copy(obj, name, exports, p) for obj,name in zip(sources,asset_names(p))]
+    # Keep the reviewed Boolean, bevel and UV authoring in the original basis.
+    # Translate mesh data only, including the Boolean operand, so no FBX node
+    # transform is needed and all six meshes keep identical object transforms.
+    offset = corner_offset(p)
+    translation = Matrix.Translation(offset)
+    for obj in (*sources, *copies, cutter):
+        obj.data.transform(translation)
+        obj.data.update()
     scene["window_parameters_json"] = __import__("json").dumps(asdict(p),sort_keys=True)
     scene["window_kit_revision"] = REVISION
+    scene["window_kit_pivot"] = PIVOT_CONVENTION
     scene["review_status"] = "AUTOMATED VALIDATION REQUIRED; GUI AND UE5 REVIEW PENDING"
-    configure_view()
+    configure_view(offset)
     return sources, copies, cutter

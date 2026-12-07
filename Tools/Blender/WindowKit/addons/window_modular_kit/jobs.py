@@ -8,7 +8,7 @@ import subprocess
 import time
 import traceback
 import bpy
-from .core.window_kit import asset_tag, asset_names, blend_filename, check_runtime
+from .core.window_kit import REVISION, asset_tag, asset_names, blend_filename, check_runtime
 from .settings import ROOT, parameters_from_cm
 
 _active = None
@@ -28,7 +28,7 @@ def reserve_output(root,p):
     for number in range(1,1000000):
         if any(root.glob(f"{number:04d}_*")):
             continue
-        path = root/f"{number:04d}_window_{asset_tag(p)}_r01"
+        path = root/f"{number:04d}_window_{asset_tag(p)}_r{REVISION}"
         try:
             path.mkdir(exist_ok=False)
             return path

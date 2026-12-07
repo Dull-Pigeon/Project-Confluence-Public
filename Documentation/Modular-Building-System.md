@@ -31,7 +31,7 @@ flowchart TD
 
 ## Facade generation
 
-Each facade is a `Columns` by `Floors` grid. The manually authored `ModuleTypes` array must contain exactly `Columns * Floors` entries. For zero-based `floor` and `column`, the array index is `floor * Columns + column`. The module pivot is at `((column + 0.5) * ModuleWidth, 0, floor * ModuleHeight)` in facade-local coordinates. The half-bay offset follows from the shared bottom-center pivot of the wall, frame, and glass meshes.
+Each facade is a `Columns` by `Floors` grid. The manually authored `ModuleTypes` array must contain exactly `Columns * Floors` entries. For zero-based `floor` and `column`, the array index is `floor * Columns + column`. The module pivot is at `((column + 0.5) * ModuleWidth, 0, floor * ModuleHeight)` in facade-local coordinates. The half-bay offset follows from the shared bottom-center pivot of the wall, frame, and glass meshes. T0 uses R01 assets. [Window Kit 2.1.1](../Tools/Blender/WindowKit/README.md) generates R02 corner-pivot assets for a separate import and placement workflow.
 
 | `ModuleTypes` value | Generated module |
 | --- | --- |

@@ -11,7 +11,7 @@ import bpy
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
-from window_kit import (Parameters, FBX_SETTINGS, REVISION, build, check_runtime,
+from window_kit import (Parameters, FBX_SETTINGS, PIVOT_CONVENTION, REVISION, build, check_runtime,
                         select_only, asset_tag, asset_names, blend_filename, require_authorized_production)
 
 
@@ -45,7 +45,7 @@ def main():
     require_authorized_production(p)
     NAMES = asset_names(p)
     BLEND_FILENAME = blend_filename(p)
-    run = reserve_run(opts.workspace.resolve()/"output",p)
+    run = reserve_run(opts.workspace.resolve()/"output"/"corner_pivot",p)
     print("RUN_DIRECTORY="+str(run),flush=True)
     try:
         check_runtime()
@@ -104,6 +104,7 @@ def main():
         settings = {key:sorted(value) if isinstance(value,set) else value for key,value in FBX_SETTINGS.items()}
         write_json(run/"manifest.json",{
             "status":"GENERATED_NOT_VALIDATED", "revision":REVISION,"blend_file":BLEND_FILENAME,
+            "pivot":PIVOT_CONVENTION,
             "asset_tag":asset_tag(p),"asset_names":list(NAMES),
             "preexisting_name_matches":[str(path) for path in (opts.workspace.resolve()/"output").rglob("*.fbx")
                                        if path.parent!=run and path.stem in NAMES],
@@ -112,10 +113,10 @@ def main():
             "binary":bpy.app.binary_path,"parameters":asdict(p),"fbx_settings":settings,
             "weighted_normal_justification":evidence,
             "sha256":{path.name:hashlib.sha256(path.read_bytes()).hexdigest() for path in artifacts},
-            "coordinate_convention":"meters; X width, Y depth, Z up; front -Y; origin wall bottom center",
+            "coordinate_convention":"meters, +X along module width, +Y inward, +Z up, origin at wall bottom exterior start corner",
             "geometry_notes":["Opening is rough opening; frame outer size equals opening",
                               "Frame visible width is the nominal rail cross-section before 5mm bevel",
-                              "Wall centered at Y=0, frame centered at Y=0 with range -0.04 to +0.04m",
+                              "Wall depth Y=0 to 0.2m, frame centered at Y=0.1m with range 0.06 to 0.14m",
                               "Wall Boolean only: no Bevel, no Weighted Normal; square modular edges",
                               "Frame: Bevel + optional evidenced Weighted Normal + Smooth by Angle; see A/B comparison",
                               "Glass overlaps each frame rail by 10mm, intentionally buried inside frame",

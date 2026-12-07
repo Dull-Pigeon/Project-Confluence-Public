@@ -12,7 +12,6 @@ def main():
     parser.add_argument("--install",type=Path)
     parser.add_argument("--report",required=True,type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    assert bpy.app.version==(5,2,3),bpy.app.version_string
     assert not args.report.exists(),"Refusing to overwrite installation report"
     if args.install:
         if "window_modular_kit" in bpy.context.preferences.addons:
@@ -22,7 +21,8 @@ def main():
         assert bpy.ops.preferences.addon_enable(module="window_modular_kit")=={"FINISHED"}
         assert bpy.ops.wm.save_userpref()=={"FINISHED"}
     addon = importlib.import_module("window_modular_kit")
-    assert addon.bl_info["version"]==(1,1,0),addon.bl_info["version"]
+    assert addon.bl_info["version"]==(2,1,1),addon.bl_info["version"]
+    addon.jobs.check_runtime()
     assert "window_modular_kit" in bpy.context.preferences.addons
     assert hasattr(bpy.types.Scene,"window_modular_kit")
     assert bpy.context.scene.window_modular_kit.output_mode=="PRODUCTION"

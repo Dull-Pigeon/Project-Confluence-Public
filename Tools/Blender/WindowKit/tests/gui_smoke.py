@@ -12,7 +12,7 @@ def main():
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--report",required=True,type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    assert addon.bl_info["version"]==(1,1,0)
+    assert addon.bl_info["version"]==(2,1,1)
     assert "window_modular_kit" in bpy.context.preferences.addons
     assert not args.report.exists()
     args.output.mkdir(exist_ok=False)
