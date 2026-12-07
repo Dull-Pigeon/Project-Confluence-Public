@@ -4,7 +4,7 @@ Project Confluence is an Unreal Engine 5 environment project about a dense coast
 
 [World and Design](Documentation/World-and-Design.md) explains how the city's geography, urban structure, and architectural language shape the technical work.
 
-![Four-sided modular shell in the district blockout during an earlier corner-module review](Media/ModularBuilding/corner-shell-in-context.webp)
+![Coastal district blockout with six-storey Building 01 on the middle terrace above the rail corridor](Media/ModularBuilding/district-massing-hero.webp)
 
 | Implemented system | Documentation and implementation |
 | --- | --- |
