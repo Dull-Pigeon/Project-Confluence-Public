@@ -8,7 +8,7 @@ import sys
 import time
 import traceback
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 from mathutils.kdtree import KDTree
 
 
@@ -33,6 +33,7 @@ def compare(a,b,path=""):
 
 
 def main():
+    assert bpy.app.version==(5,2,3) and bpy.app.version_cycle=="release",bpy.app.version_string
     parser = argparse.ArgumentParser()
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--baselines",type=Path,help="Root containing the three R01 size or historical run directories")
@@ -41,7 +42,7 @@ def main():
     output = args.output.resolve()
     output.mkdir(exist_ok=False)
     root = Path(__file__).resolve().parents[1]
-    previous = {p:digest(p) for p in (root/"output").rglob("*")
+    previous = {p:digest(p) for folder in ("output","assets") for p in (root/folder).rglob("*")
                 if p.is_file() and p.suffix.lower() in (".blend",".fbx") and not p.is_relative_to(output)}
     report = {"status":"FAIL","blender_version":bpy.app.version_string,"checks":[],"runs":[]}
     addon = None
@@ -63,12 +64,15 @@ def main():
             addon = importlib.import_module("window_modular_kit")
             addon.register()
         from window_modular_kit.snapshot import scene_snapshot
-        from window_modular_kit.core.window_kit import asset_names, blend_filename, corner_offset
-        from window_modular_kit.settings import PRESETS, parameters_from_cm
-        assert addon.bl_info["version"]==(2,1,1)
+        from window_modular_kit.core.window_kit import PLAIN_WALL, WINDOW_WALL, asset_names, blend_filename, corner_offset
+        from window_modular_kit.settings import PRESETS, parameters_from_settings
+        addon.jobs.check_runtime()
+        assert addon.bl_info["version"]==(2,2,0)
+        assert addon.bl_info["name"]=="Wall Kit"
         app_version = addon.bl_info["version"]
         settings = bpy.context.scene.window_modular_kit
         assert settings.output_mode=="PRODUCTION"
+        assert settings.generation_mode==WINDOW_WALL
         settings.preset="160x150"
         settings.output_directory=str(output/"runs")
         scene=bpy.context.scene
@@ -107,26 +111,30 @@ def main():
                 check("unexpected_file_blocks_cleanup_without_deletion")
                 return directory
             assert settings.last_status=="PASS",settings.last_message
-            assert "52 checks" in settings.last_message,settings.last_message
             assert Path(settings.last_blend).is_file()
-            p = parameters_from_cm(settings.opening_width_cm,settings.opening_height_cm,settings.sill_height_cm)
+            p = parameters_from_settings(settings)
+            plain = p.generation_mode==PLAIN_WALL
+            count = 17 if plain else 52
+            assert f"{count} checks" in settings.last_message,settings.last_message
             assets = {name+".fbx" for name in asset_names(p)} | {blend_filename(p)}
             names={p.name for p in directory.iterdir()}
             if mode=="PRODUCTION":
                 assert names==assets,names
                 assert settings.last_report==""
-                check("production_exactly_four_assets_and_PASS")
+                check(f"{p.generation_mode}/production_exactly_{len(assets)}_assets_and_PASS")
             else:
                 assert assets<=names
                 for name in ("manifest.json","parameters.json","result.json","worker_stdout.log","worker_stderr.log",
-                             "shading_diagnostics","validation_0001","mesh_snapshot.json","job_request.json"):
+                             "validation_0001","mesh_snapshot.json","job_request.json"):
                     assert (directory/name).exists(),name
+                assert (directory/"shading_diagnostics").exists()!=plain
                 validation=json.loads((directory/"validation_0001/validation_report.json").read_text())
                 assert validation["status"]=="PASS" and validation["summary"]["failed"]==0
-                assert validation["summary"]["passed"]==52
+                assert validation["summary"]["passed"]==count
+                assert validation["generation_mode"]==p.generation_mode
                 assert Path(settings.last_report).is_file()
-                check("debug_full_reports_and_52_checks_including_FBX_reimports")
-            report["runs"].append({"mode":mode,"directory":str(directory),"files":sorted(names),
+                check(f"{p.generation_mode}/debug_reports_and_{count}_checks_including_FBX_reimport")
+            report["runs"].append({"mode":mode,"generation_mode":p.generation_mode,"directory":str(directory),"files":sorted(names),
                                    "panel_status":settings.last_status,"message":settings.last_message})
             return directory
         production=run("PRODUCTION")
@@ -170,6 +178,32 @@ def main():
             raise AssertionError("Invalid dimensions were not rejected")
         assert folders==set((output/"runs").iterdir())
         check("invalid_parameters_rejected_before_reserving_output")
+        settings.generation_mode=PLAIN_WALL
+        assert (settings.wall_width_cm,settings.wall_height_cm,settings.wall_thickness_cm)==(200,320,20)
+        # Keep the invalid window width above to confirm it is ignored by Plain Wall.
+        plain_params = parameters_from_settings(settings)
+        standard_plain = run("PRODUCTION")
+        settings.wall_thickness_cm = 10
+        thin_params = parameters_from_settings(settings)
+        run("PRODUCTION")
+        settings.wall_width_cm,settings.wall_height_cm,settings.wall_thickness_cm=250.5,280,16.25
+        custom_params = parameters_from_settings(settings)
+        custom_plain = run("DEBUG")
+        assert asset_names(plain_params)==("SM_Wall_Plain_200x320x20",)
+        assert asset_names(thin_params)==("SM_Wall_Plain_200x320x10",)
+        assert asset_names(custom_params)==("SM_Wall_Plain_250p5x280x16p25",)
+        assert not (custom_plain/"shading_comparison.json").exists()
+        assert set(json.loads((custom_plain/"parameters.json").read_text()))=={"wall_width","wall_height","wall_depth"}
+        settings.wall_width_cm=0
+        folders=set((output/"runs").iterdir())
+        try:
+            addon.jobs.start(settings)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid plain-wall dimensions were accepted")
+        assert folders==set((output/"runs").iterdir())
+        check("invalid_plain_wall_rejected_before_reserving_output")
         assert bpy.context.scene==scene and set(bpy.data.objects.keys())==objects
         assert scene_before=={obj.name:[tuple(v.co) for v in obj.data.vertices] for obj in scene.objects if obj.type=="MESH"}
         check("current_scene_preserved")
@@ -190,7 +224,6 @@ def main():
             p = Parameters(**PRESETS[tag])
             offset = corner_offset(p)
             baseline = None
-            smart_uv_changes = {}
             if args.baselines:
                 matches = [path for path in args.baselines.glob(f"*_window_{tag}_r01/Window_Modular_Kit_{tag}_R01.blend")]
                 matches.extend(args.baselines.glob(f"{tag}/Window_Modular_Kit_{tag}_R01.blend"))
@@ -219,26 +252,7 @@ def main():
                     assert bpy.data.objects[source].data!=export.data
                     assert export.matrix_world==Matrix.Identity(4)
                 if baseline is not None:
-                    if bpy.app.version >= (5,3,0):
-                        # Smart Project can repack islands across Blender releases.
-                        # The worker still checks UV bounds, overlap and degeneracy.
-                        # Wall and glass UVs still match, as do all non-UV data.
-                        frame_name = asset_names(p)[1]
-                        old_frame = baseline["EXPORT"][frame_name]
-                        old_uv = old_frame["uv"]
-                        new_uv = snapshot["EXPORT"][frame_name]["uv"]
-                        assert old_uv.keys()==new_uv.keys()
-                        deviations = []
-                        for layer in old_uv:
-                            assert len(old_uv[layer])==len(new_uv[layer])
-                            deviations.extend(abs(a-b) for old,new in zip(old_uv[layer],new_uv[layer])
-                                              for a,b in zip(old,new))
-                        smart_uv_changes[frame_name] = max(deviations,default=0)
-                        expected = {**baseline,"EXPORT":{**baseline["EXPORT"],
-                                    frame_name:{**old_frame,"uv":new_uv}}}
-                    else:
-                        expected = baseline
-                    compare(expected,snapshot)
+                    compare(baseline,snapshot)
                     assert slots==material_slots()
                 # Compare each member of three assembled modules against the same placement.
                 # Rotated placements also expose accidentally shifted object origins.
@@ -262,7 +276,27 @@ def main():
             if baseline is not None:
                 assert digest(reference)==reference_hash
             check(tag+"/corner_pivots_assembly_and_SOURCE_EXPORT_match",{
-                "compared_to_R01":baseline is not None,"smart_uv_max_delta_from_R01":smart_uv_changes})
+                "compared_to_R01":baseline is not None})
+
+        # Test the touching faces using the actual reimported FBXs.
+        def import_wall(directory,name):
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            assert bpy.ops.import_scene.fbx(filepath=str(directory/(name+".fbx")),use_image_search=False)=={"FINISHED"}
+            wall = bpy.data.objects[name]
+            assert [slot.material.name for slot in wall.material_slots]==["M_Wall_Preview"]
+            return [wall.matrix_world @ vertex.co for vertex in wall.data.vertices]
+        plain_wall = import_wall(standard_plain,asset_names(plain_params)[0])
+        for tag,directory in (("160x150",production),("160x230",other_runs["160x230"])):
+            window = import_wall(directory,"SM_Wall_Window_"+tag)
+            for left,right in ((plain_wall,window),(window,plain_wall)):
+                step = Vector((plain_params.wall_width,0,0))
+                left_edge = left
+                right_edge = [v+step for v in right]
+                plane = plain_params.wall_width
+                corners = lambda points: {(round(v.y,5),round(v.z,5)) for v in points if abs(v.x-plane)<1e-5}
+                assert corners(left_edge)==corners(right_edge)=={(0,0),(0,3.2),(.2,0),(.2,3.2)}
+                compare(max(v.x for v in left_edge),min(v.x for v in right_edge))
+        check("plain_and_window_FBX_share_seam_in_both_orders",{"width_cm":200,"gap_m":0})
         for p,old_hash in previous.items():
             assert digest(p)==old_hash,p
         check("all_historical_blend_and_FBX_hashes_preserved",len(previous))

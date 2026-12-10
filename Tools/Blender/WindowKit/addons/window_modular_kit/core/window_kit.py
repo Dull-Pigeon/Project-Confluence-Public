@@ -1,4 +1,4 @@
-"""Window construction for Blender 5.2.3 LTS and 5.3.0. All geometry is in meters.
+"""Window and plain wall construction for Blender 5.2.3 LTS. Geometry is in meters.
 
 No file writes on import. Scene operations affect only the launched Blender process.
 X = width from the start edge, +Y = inward from the exterior face, +Z = up.
@@ -10,7 +10,8 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-SUPPORTED_VERSIONS = {(5, 2, 3), (5, 3, 0)}
+WINDOW_WALL = "WINDOW_WALL"
+PLAIN_WALL = "PLAIN_WALL"
 REVISION = "02"
 BLEND_FILENAME = f"Window_Modular_Kit_160x150_R{REVISION}.blend"
 PIVOT_CONVENTION = "BOTTOM_EXTERIOR_START_CORNER"
@@ -25,9 +26,13 @@ FBX_SETTINGS = dict(use_selection=True, object_types={"MESH"}, global_scale=1.0,
                     embed_textures=False, use_custom_props=False)
 
 
+def cm(value):
+    return f"{value * 100:.6f}".rstrip("0").rstrip(".").replace(".", "p")
+
+
 def asset_tag(p):
-    def cm(value):
-        return f"{value * 100:.6f}".rstrip("0").rstrip(".").replace(".", "p")
+    if p.generation_mode == PLAIN_WALL:
+        return "x".join(cm(value) for value in (p.wall_width,p.wall_height,p.wall_depth))
     tag = f"{cm(p.opening_width)}x{cm(p.opening_height)}"
     approved = ((1.2,1.4,.9),(1.6,1.5,.8),(1.6,2.3,0))
     if not any(all(abs(a-b)<1e-7 for a,b in zip((p.opening_width,p.opening_height,p.sill_height),spec)) for spec in approved):
@@ -37,12 +42,15 @@ def asset_tag(p):
 
 def asset_names(p):
     tag = asset_tag(p)
+    if p.generation_mode == PLAIN_WALL:
+        return (f"SM_Wall_Plain_{tag}",)
     return (f"SM_Wall_Window_{tag}",
             f"SM_Window_Frame_{tag}", f"SM_Window_Glass_{tag}")
 
 
 def blend_filename(p):
-    return f"Window_Modular_Kit_{asset_tag(p)}_R{REVISION}.blend"
+    label = "Plain_Wall" if p.generation_mode == PLAIN_WALL else "Window_Modular_Kit"
+    return f"{label}_{asset_tag(p)}_R{REVISION}.blend"
 
 
 def require_authorized_production(p):
@@ -58,13 +66,14 @@ def require_authorized_production(p):
                      glass_thickness=.008,glass_overlap=.01,glass_center_offset_y=0,
                      wall_uv_cube_size=2)
     if any(abs(getattr(p,key)-value)>1e-9 for key,value in confirmed.items()):
-        raise ValueError("Production parameters differ from the confirmed Window Kit standard")
+        raise ValueError("Production parameters differ from the confirmed Wall Kit standard")
     if not p.frame_use_weighted_normals:
         raise ValueError("Preserve the confirmed frame shading stack including evidenced Weighted Normal")
 
 
 @dataclass(frozen=True)
 class Parameters:
+    generation_mode = WINDOW_WALL
     wall_width: float = 2.0
     wall_depth: float = 0.2
     wall_height: float = 3.2
@@ -128,9 +137,21 @@ class Parameters:
         return self.frame_center_y + self.glass_center_offset_y
 
 
+@dataclass(frozen=True)
+class PlainWallParameters:
+    generation_mode = PLAIN_WALL
+    wall_uv_cube_size = 2.0
+    wall_width: float = 2.0
+    wall_depth: float = 0.2
+    wall_height: float = 3.2
+
+    def validate(self):
+        for name,value in asdict(self).items():
+            if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value<.001:
+                raise ValueError(f"{name} must be finite and at least 0.1 cm")
+
+
 def check_runtime():
-    if bpy.app.version not in SUPPORTED_VERSIONS or bpy.app.version_cycle != "release":
-        raise RuntimeError(f"Requires Blender 5.2.3 LTS or 5.3.0 release; got {bpy.app.version_string}")
     for op in (bpy.ops.object.shade_auto_smooth, bpy.ops.object.shade_smooth_by_angle,
                bpy.ops.export_scene.fbx, bpy.ops.import_scene.fbx, bpy.ops.uv.cube_project):
         op.get_rna_type()
@@ -204,9 +225,13 @@ def finish_surface(obj, p, bevel=True, weighted_normals=False):
     return obj
 
 
-def make_wall(p, collection, helpers, name="SRC_Wall"):
-    wall = box(name, (-p.wall_width/2, -p.wall_depth/2, 0),
+def make_wall_shell(p, collection, name="SRC_Wall"):
+    return box(name, (-p.wall_width/2, -p.wall_depth/2, 0),
                (p.wall_width/2, p.wall_depth/2, p.wall_height), collection)
+
+
+def make_wall(p, collection, helpers, name="SRC_Wall"):
+    wall = make_wall_shell(p, collection, name)
     bottom = p.sill_height - p.cutter_overshoot if p.sill_height == 0 else p.sill_height
     cutter = box("CUT_Opening", (-p.opening_width/2, -p.wall_depth/2-p.cutter_overshoot, bottom),
                  (p.opening_width/2, p.wall_depth/2+p.cutter_overshoot, p.sill_height+p.opening_height), helpers)
@@ -319,12 +344,17 @@ def build(p):
     scene.unit_settings.scale_length = 1.0
     scene.unit_settings.length_unit = "METERS"
     source, exports, helpers = (new_collection(name) for name in ("SOURCE", "EXPORT", "HELPERS"))
-    wall, cutter = make_wall(p, source, helpers)
-    frame, glass = make_frame(p, source), make_glass(p, source)
-    mats = [material("M_Wall_Preview",(.58,.54,.47,1)),
-            material("M_Frame_Preview",(.09,.12,.15,1), metallic=.65,roughness=.28),
-            material("M_Glass_Preview",(.3,.62,.75,1),roughness=.06,transmission=1)]
-    sources = (wall,frame,glass)
+    plain = p.generation_mode == PLAIN_WALL
+    if plain:
+        sources = (make_wall_shell(p,source),)
+        cutter = None
+    else:
+        wall, cutter = make_wall(p, source, helpers)
+        sources = (wall,make_frame(p,source),make_glass(p,source))
+    mats = [material("M_Wall_Preview",(.58,.54,.47,1))]
+    if not plain:
+        mats.extend((material("M_Frame_Preview",(.09,.12,.15,1), metallic=.65,roughness=.28),
+                     material("M_Glass_Preview",(.3,.62,.75,1),roughness=.06,transmission=1)))
     for obj, mat in zip(sources,mats):
         obj.data.materials.append(mat)
     copies = [export_copy(obj, name, exports, p) for obj,name in zip(sources,asset_names(p))]
@@ -333,12 +363,13 @@ def build(p):
     # transform is needed and all six meshes keep identical object transforms.
     offset = corner_offset(p)
     translation = Matrix.Translation(offset)
-    for obj in (*sources, *copies, cutter):
+    for obj in (*sources, *copies, *helpers.objects):
         obj.data.transform(translation)
         obj.data.update()
     scene["window_parameters_json"] = __import__("json").dumps(asdict(p),sort_keys=True)
     scene["window_kit_revision"] = REVISION
     scene["window_kit_pivot"] = PIVOT_CONVENTION
+    scene["window_kit_generation_mode"] = p.generation_mode
     scene["review_status"] = "AUTOMATED VALIDATION REQUIRED; GUI AND UE5 REVIEW PENDING"
     configure_view(offset)
     return sources, copies, cutter

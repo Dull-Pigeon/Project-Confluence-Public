@@ -1,6 +1,6 @@
-# Blender Window Kit
+# Wall Kit
 
-A Blender-native tool for the window-wall, frame and glass modules used in Project Confluence. Version **2.1.1** supports **Blender 5.2.3 LTS and 5.3.0 release builds** and generates R02 assets with a shared bottom corner pivot. It uses the Python standard library and Blender API only.
+Wall Kit **2.2.0** generates plain walls and window-wall, frame and glass assemblies for [Project Confluence](../../../README.md). Both modes use the R02 bottom corner pivot. Blender **5.2.3 LTS** is the maintained production and regression baseline. Other builds are outside the regression matrix. The add-on uses the Python standard library and Blender API.
 
 ## Installation lifecycle
 
@@ -10,17 +10,17 @@ Build the self-contained legacy Add-on ZIP from this directory:
 python scripts/build_addon.py
 ```
 
-In Blender Preferences > Add-ons > Install from Disk, select the ZIP and enable **Window Modular Kit**. Save preferences if automatic preference saving is disabled. The panel is in **3D Viewport > Sidebar (N) > Modular Kit**. This is a persistent Add-on; running a registration script at startup is not required. The original development workspace is not a runtime dependency.
+In Blender Preferences > Add-ons > Install from Disk, select the ZIP and enable **Wall Kit**. Save preferences if automatic preference saving is disabled. The panel is in **3D Viewport > Sidebar (N) > Modular Kit**. The existing `window_modular_kit` package, operator IDs and saved scene configuration continue to work after an update.
 
 To update, finish any active job, close Blender and restart with a fresh scene, disable the previous version, install the newer ZIP with Overwrite enabled, then enable it and save preferences. Restart Blender to ensure all modules use the new version. To uninstall, finish active jobs, disable the Add-on, select Remove in its Preferences entry and save preferences. Uninstalling does not delete generated assets.
 
-The wall FBX filename and its mesh object use `SM_Wall_Window_<size>`. Frame and glass retain their existing names.
-
-The packager defaults to `dist/window_modular_kit.zip` and refuses overwriting. Pass `--output` with a new filename for subsequent builds. Generated packages are distributed separately from the source repository.
+The packager writes `dist/wall_kit.zip` by default and refuses overwriting. Use `--output` to choose a filename. Installers are distributed separately from source.
 
 ## Parameters and operation
 
-Select a preset or Custom, enter dimensions in centimeters, select an output root and output mode, then click **Generate & Export**. The panel reports RUNNING followed by PASS or FAIL and a short result. **Open Output Folder** opens the run directory. Successful results can be opened in a separate Blender window; diagnostic runs also expose **View Validation Report**.
+Choose **Window Wall** for a wall with an opening, frame and glass. Select a preset or enter a custom opening width, height and sill height. Choose **Plain Wall** for a solid wall with configurable width, height and thickness. The defaults are 200 cm wide, 320 cm high and 20 cm thick. Each dimension must be at least 0.1 cm.
+
+Select an output root and output mode, then click **Generate & Export**. The panel reports RUNNING followed by PASS or FAIL. **Open Output Folder** opens the numbered run directory. Debug results also expose **View Validation Report**.
 
 | Preset | Opening width / height | Sill |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Presets read the included confirmed JSON files. Custom permits opening width, op
 
 ## Output modes
 
-**Production is the default.** Generation and all existing automatic checks run in a separate background Blender process. After that process exits successfully, the controller closes its logs, checks final asset hashes and removes only recognized diagnostics created inside that newly reserved run. A successful final directory contains exactly:
+**Production is the default.** Generation and validation run in a separate background process using the same Blender executable. On success, the controller checks the asset hashes and removes recognized diagnostics from the new run. A successful Window Wall run contains these four files.
 
 ```text
 0001_window_160x150_r02/
@@ -42,9 +42,11 @@ Presets read the included confirmed JSON files. Custom permits opening width, op
   Window_Modular_Kit_160x150_R02.blend
 ```
 
-The panel retains the PASS summary; no external validation report is retained for successful Production jobs. The editable blend still contains SOURCE, EXPORT, HELPERS and the existing embedded source/parameter texts. Production does not strip or change the model.
+A standard Plain Wall run contains `SM_Wall_Plain_200x320x20.fbx` and `Plain_Wall_200x320x20_R02.blend`. The dimension token is width × height × thickness in centimeters. Decimal points use `p`, as in `SM_Wall_Plain_250p5x280x16p25.fbx`.
 
-**Debug** runs the same generator and validator and retains parameters, manifest, mesh snapshot, job/result JSON, worker logs, `shading_diagnostics/` and `validation_*/` reports alongside the four assets.
+The panel retains the PASS summary. Both modes keep editable SOURCE and evaluated EXPORT meshes in the blend. Window Wall stores its Boolean cutter in HELPERS.
+
+**Debug** retains parameters, manifest, mesh snapshot, job/result JSON, worker logs and `validation_*/` reports alongside the generated assets. Window Wall also retains `shading_diagnostics/`.
 
 **Failures in either mode retain diagnostics** and show an error with a report/log path. Generated files from failed runs are not approved assets. Unexpected files, linked paths or changed asset hashes block Production finalization before cleanup. If Blender is closed or the Add-on is disabled before its controller finishes, diagnostics may remain in an incomplete run; no historical cleanup is performed.
 
@@ -54,14 +56,14 @@ Every operation reserves a fresh numbered directory. Existing names are skipped,
 
 | Property | Standard |
 | --- | --- |
-| Wall | 200 x 20 x 320 cm, local bounds `(0,0,0)` to `(200,20,320)` cm |
+| Wall | Window Wall is fixed at 200 × 20 × 320 cm. Plain Wall defaults to those dimensions and exposes width, thickness and height. |
 | Frame width / depth | 8 / 8 cm, local Y=6 to 14 cm |
 | Frame modifiers | Bevel 5 mm, 3 segments; Weighted Normal; Smooth by Angle 45 degrees |
 | Glass | 8 mm thick, local Y=10 cm center, 1 cm overlap per edge |
 | Origin / transforms | Shared wall bottom exterior start corner, location zero, scale 1, rotation 0 |
-| Wall modeling | Editable EXACT Boolean; no Bevel or Weighted Normal |
+| Wall modeling | Editable EXACT Boolean for Window Wall. Plain Wall is a solid six-face mesh with one `M_Wall_Preview` slot. |
 | UV | Wall Cube Projection size 2.0, Scale/Clip to Bounds off; frame/glass Smart UV Project |
-| FBX | Three selected individual meshes; -Y forward, Z up; existing meter/unit metadata and triangulation settings |
+| FBX | Three separate meshes for Window Wall and one mesh for Plain Wall. −Y forward, Z up, with meter units and triangulation. |
 
 SOURCE keeps editable geometry and modifiers. EXPORT uses independent evaluated mesh data and UVs, without unapplied modifiers; its objects are hidden in the saved scene to prevent duplicate surfaces. Hide SOURCE before inspecting EXPORT. Source edits do not automatically update EXPORT. The frame remains a solid four-sided ring without Solidify.
 
@@ -75,23 +77,23 @@ Building System T0 uses R01 Bottom Center assets. Keep those assets and referenc
 
 ## Validation and maintenance
 
-The supported entry point is the native panel. `addons/window_modular_kit/` is self-contained. `jobs.py` controls numbered jobs and successful Production finalization; `worker.py` orchestrates the unchanged files in `core/`. The mode does not branch inside the modeling or validation algorithms.
+The add-on package is self-contained. `jobs.py` manages numbered runs and Production finalization. `worker.py` calls the shared construction, export and validation code for both modes. [Add-on source](addons/window_modular_kit/) · [Packager](scripts/) · [Tests](tests/)
 
-Run the three-preset regression in Blender:
+Run the regression in the Blender 5.2.3 LTS release build.
 
 ```sh
 "<Blender executable>" --background --factory-startup --python-exit-code 1 --python tests/regression.py -- --output "<new test directory>" --baselines "<folder containing the approved R01 builds, grouped by size>"
 ```
 
-`--baselines` is optional. With the approved R01 blends, the test compares positions after applying the pivot delta and checks topology, UVs, normals, transforms, modifiers and material slots. On Blender 5.3.0, the test records the frame UV repacking separately and keeps wall and glass UV comparison strict. It verifies the assembly under a common transform and three 200 cm module placements. Each successful run performs 52 asset checks, including raw FBX vertices and transforms and three FBX reimports.
+`--baselines` is optional. With the approved R01 blends, the test applies the pivot delta and compares topology, UVs, normals, transforms, modifiers and material slots. The regression also checks the assembly under a common transform and 200 cm joins using the reimported FBXs.
 
 For isolated ZIP-install testing, add `--package <ZIP>` and set `BLENDER_USER_SCRIPTS` to an existing `user_scripts` directory beside the new test directory before launching Blender. This does not replace the user's installed version. `tests/installation.py` supports an explicit installation followed by a separate-process persistence check; it changes preferences only with `--install`.
 
-The v2.1.1 ZIP passed installation and the three-preset regression in both Blender versions. Blender 5.3.0 Smart UV Project changes the frame UV layout. Wall and glass UVs pass the existing coordinate comparison, and frame UVs pass bounds, overlap and degeneracy checks. Use the published Blender 5.2.3 FBXs for textures already authored to those UVs.
+The Wall Kit 2.2.0 ZIP passed 19 regression checks in Blender 5.2.3 LTS, plus an install and a fresh-process persistence check. The 120 × 140, 160 × 150 and 160 × 230 Window Wall presets passed 52 asset checks each. Plain Walls at 200 × 20 × 320 cm, 200 × 10 × 320 cm and 250.5 × 16.25 × 280 cm passed 17 asset checks each. Plain Wall sizes here use width × thickness × height.
 
 Length tolerance is 1e-5 m, transforms 1e-6, normals 2e-4 and UV recomputation 1e-6. Automatic PASS does not certify visual appearance or UE5 integration.
 
-R02 was tested in Blender 5.2.3 LTS and imported in a separate UE 5.8.4 project. The UE check used separate static mesh imports with the legacy FBX importer, Transform Vertex to Absolute on and Bake Pivot in Vertex off. It compared R01 and R02 bounds for all three presets and found the same pivot delta across the three mesh parts. It measured matching side planes at 200 cm intervals within 0.003 cm. The Confluence Blueprint integration and other importer settings were outside this verification.
+Earlier R02 import checks in a separate UE 5.8.4 project verified window preset alignment and the 200 cm joint between the standard plain wall and the two 160 cm window walls. They used the legacy FBX importer with Transform Vertex to Absolute enabled and Bake Pivot in Vertex disabled.
 
 ## Limits
 

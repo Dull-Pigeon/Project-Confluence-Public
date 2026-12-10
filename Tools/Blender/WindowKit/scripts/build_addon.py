@@ -5,7 +5,7 @@ import zipfile
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('--output',type=Path,default=Path(__file__).resolve().parents[1]/'dist/window_modular_kit.zip')
+    parser.add_argument('--output',type=Path,default=Path(__file__).resolve().parents[1]/'dist/wall_kit.zip')
     args=parser.parse_args()
     package=Path(__file__).resolve().parents[1]/'addons/window_modular_kit'
     args.output.parent.mkdir(parents=True,exist_ok=True)

@@ -8,6 +8,7 @@ import bpy
 
 
 def main():
+    assert bpy.app.version==(5,2,3) and bpy.app.version_cycle=="release",bpy.app.version_string
     parser = argparse.ArgumentParser()
     parser.add_argument("--install",type=Path)
     parser.add_argument("--report",required=True,type=Path)
@@ -21,12 +22,14 @@ def main():
         assert bpy.ops.preferences.addon_enable(module="window_modular_kit")=={"FINISHED"}
         assert bpy.ops.wm.save_userpref()=={"FINISHED"}
     addon = importlib.import_module("window_modular_kit")
-    assert addon.bl_info["version"]==(2,1,1),addon.bl_info["version"]
+    assert addon.bl_info["version"]==(2,2,0),addon.bl_info["version"]
+    assert addon.bl_info["name"]=="Wall Kit"
     addon.jobs.check_runtime()
     assert "window_modular_kit" in bpy.context.preferences.addons
     assert hasattr(bpy.types.Scene,"window_modular_kit")
     assert bpy.context.scene.window_modular_kit.output_mode=="PRODUCTION"
     assert hasattr(bpy.types,"WMK_PT_panel")
+    assert addon.WMK_PT_panel.bl_label=="Wall Kit 2.2.0"
     report={"status":"PASS","version":list(addon.bl_info["version"]),"module":addon.__file__,
             "enabled":True,"panel_registered":True,"default_mode":"PRODUCTION",
             "operation":"install_and_save_preferences" if args.install else "fresh_process_persistence_check"}

@@ -8,8 +8,8 @@ import subprocess
 import time
 import traceback
 import bpy
-from .core.window_kit import REVISION, asset_tag, asset_names, blend_filename, check_runtime
-from .settings import ROOT, parameters_from_cm
+from .core.window_kit import PLAIN_WALL, REVISION, asset_tag, asset_names, blend_filename, check_runtime
+from .settings import ROOT, parameters_from_settings
 
 _active = None
 
@@ -28,7 +28,8 @@ def reserve_output(root,p):
     for number in range(1,1000000):
         if any(root.glob(f"{number:04d}_*")):
             continue
-        path = root/f"{number:04d}_window_{asset_tag(p)}_r{REVISION}"
+        label = "plain_wall" if p.generation_mode == PLAIN_WALL else "window"
+        path = root/f"{number:04d}_{label}_{asset_tag(p)}_r{REVISION}"
         try:
             path.mkdir(exist_ok=False)
             return path
@@ -82,15 +83,17 @@ def finish_production(job):
     for path in folders:
         path.rmdir()
     if {path.name for path in run.iterdir()}!=assets:
-        raise RuntimeError("Production output must contain exactly four assets")
+        raise RuntimeError(f"Production output must contain exactly {len(assets)} assets")
 
 
 def start(settings):
     global _active
     if busy():
-        raise RuntimeError("A Window Kit job is already running")
+        raise RuntimeError("A Wall Kit job is already running")
     check_runtime()
-    p = parameters_from_cm(settings.opening_width_cm,settings.opening_height_cm,settings.sill_height_cm)
+    p = parameters_from_settings(settings)
+    # Use the executable that launched the current Blender session.
+    binary = str(Path(bpy.app.binary_path).resolve(strict=True))
     raw = settings.output_directory.strip()
     if not raw:
         raise ValueError("Choose an Output Directory / 请选择输出目录")
@@ -100,13 +103,14 @@ def start(settings):
     if root.exists() and not root.is_dir():
         raise ValueError("Output Directory is a file / 输出路径不是目录")
     run = reserve_output(root,p)
-    request = {"workflow":"BLENDER_NATIVE_UI","parameters":asdict(p),"preset":settings.preset,
-               "run_directory":str(run),"blender_binary":bpy.app.binary_path,"output_mode":settings.output_mode}
+    request = {"workflow":"BLENDER_NATIVE_UI","parameters":asdict(p),"generation_mode":p.generation_mode,
+               "preset":settings.preset if p.generation_mode != PLAIN_WALL else None,
+               "run_directory":str(run),"blender_binary":binary,"output_mode":settings.output_mode}
     write_json(run/"job_request.json",request)
     stdout = (run/"worker_stdout.log").open("x",encoding="utf-8")
     stderr = (run/"worker_stderr.log").open("x",encoding="utf-8")
     try:
-        command = [bpy.app.binary_path,"--background","--factory-startup","--python-exit-code","1",
+        command = [binary,"--background","--factory-startup","--python-exit-code","1",
                    "--python",str(ROOT/"worker.py"),"--",str(run/"job_request.json")]
         process = subprocess.Popen(command,stdout=stdout,stderr=stderr,
                                    creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
@@ -147,7 +151,7 @@ def poll():
             finish_production(job)
         settings = job["settings"]
         settings.last_status = "PASS" if passed else "FAIL"
-        settings.last_message = (f"PASS: {result['checks_passed']} checks; 3 FBX + editable blend. GUI/UE5 review pending."
+        settings.last_message = (f"PASS: {result['checks_passed']} checks; {len(asset_names(job['parameters']))} FBX + editable blend. GUI/UE5 review pending."
                                  if passed else result.get("error",f"Blender failed (exit {code}); see worker logs"))
         settings.last_blend = result.get("blend_file","") if passed else ""
         settings.last_report = ("" if passed and job["mode"]=="PRODUCTION" else

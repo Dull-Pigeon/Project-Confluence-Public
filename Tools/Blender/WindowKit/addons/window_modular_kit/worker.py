@@ -10,9 +10,9 @@ import bpy
 PACKAGE = Path(__file__).resolve().parent
 sys.path.insert(0,str(PACKAGE.parent))
 sys.path.insert(0,str(PACKAGE/"core"))
-from window_modular_kit.settings import validate_fixed_parameters
+from window_modular_kit.settings import job_parameters
 from window_modular_kit.snapshot import scene_snapshot
-from window_kit import (FBX_SETTINGS, PIVOT_CONVENTION, REVISION, asset_names, blend_filename,
+from window_kit import (FBX_SETTINGS, PIVOT_CONVENTION, PLAIN_WALL, REVISION, asset_names, blend_filename,
                         build, check_runtime, select_only)
 from generate_window import write_json
 from shading_probe import measure
@@ -60,7 +60,8 @@ def shading_evidence(p,run):
 
 
 def generate(p,run,request):
-    evidence = shading_evidence(p,run)
+    plain = p.generation_mode == PLAIN_WALL
+    evidence = None if plain else shading_evidence(p,run)
     clear()
     sources,exports,cutter = build(p)
     write_json(run/"parameters.json",asdict(p))
@@ -75,23 +76,28 @@ def generate(p,run,request):
     for obj in exports:
         obj.hide_set(True)
         obj.hide_render = True
-    select_only(sources[1])
-    cutter.hide_set(True)
+    select_only(sources[0] if plain else sources[1])
+    if cutter is not None:
+        cutter.hide_set(True)
     for path in (PACKAGE/"core").glob("*.py"):
         bpy.data.texts.new(path.name).write(path.read_text(encoding="utf-8"))
     bpy.data.texts.new("parameters.json").write(json.dumps(asdict(p),indent=2))
-    bpy.data.texts.new("shading_comparison.json").write(json.dumps(evidence,indent=2))
+    if evidence is not None:
+        bpy.data.texts.new("shading_comparison.json").write(json.dumps(evidence,indent=2))
     blend = run/blend_filename(p)
     if blend.exists():
         raise FileExistsError(blend)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(blend),check_existing=True)
     write_json(run/"mesh_snapshot.json",scene_snapshot())
-    files = [blend,run/"parameters.json",run/"shading_comparison.json",run/"mesh_snapshot.json"]
+    files = [blend,run/"parameters.json",run/"mesh_snapshot.json"]
+    if evidence is not None:
+        files.append(run/"shading_comparison.json")
     files += [run/(name+".fbx") for name in asset_names(p)]
     write_json(run/"manifest.json",{
         "status":"GENERATED_NOT_VALIDATED","workflow":"BLENDER_NATIVE_UI","revision":REVISION,
         "pivot":PIVOT_CONVENTION,
+        "generation_mode":p.generation_mode,
         "blend_file":blend.name,"parameters":asdict(p),"asset_names":list(asset_names(p)),
         "fbx_settings":{k:sorted(v) if isinstance(v,set) else v for k,v in FBX_SETTINGS.items()},
         "weighted_normal_justification":evidence,"blender_version":bpy.app.version_string,
@@ -113,7 +119,9 @@ def main():
         raise FileExistsError("Refusing to overwrite or resume existing output: "+str(run))
     try:
         check_runtime()
-        p = validate_fixed_parameters(request["parameters"])
+        if Path(bpy.app.binary_path).resolve() != Path(request["blender_binary"]).resolve():
+            raise RuntimeError("Worker Blender executable differs from the pinned executable")
+        p = job_parameters(request["generation_mode"],request["parameters"])
         blend = generate(p,run,request)
         sys.argv = [__file__,"--",str(run)]
         validate_window.main()

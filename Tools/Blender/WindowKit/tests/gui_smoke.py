@@ -8,11 +8,14 @@ import window_modular_kit as addon
 
 
 def main():
+    assert bpy.app.version==(5,2,3) and bpy.app.version_cycle=="release",bpy.app.version_string
     parser = argparse.ArgumentParser()
     parser.add_argument("--output",required=True,type=Path)
     parser.add_argument("--report",required=True,type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
-    assert addon.bl_info["version"]==(2,1,1)
+    assert addon.bl_info["version"]==(2,2,0)
+    assert addon.WMK_PT_panel.bl_label=="Wall Kit 2.2.0"
+    addon.jobs.check_runtime()
     assert "window_modular_kit" in bpy.context.preferences.addons
     assert not args.report.exists()
     args.output.mkdir(exist_ok=False)

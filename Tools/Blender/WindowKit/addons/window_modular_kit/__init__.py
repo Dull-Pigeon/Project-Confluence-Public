@@ -1,7 +1,7 @@
 bl_info = {
-    "name":"Window Modular Kit", "author":"Window Modular Kit", "version":(2,1,1),
+    "name":"Wall Kit", "author":"Window Modular Kit", "version":(2,2,0),
     "blender":(5,2,3), "location":"View3D > Sidebar > Modular Kit",
-    "description":"Generate, export and validate the confirmed Window Kit from centimeter inputs",
+    "description":"Generate, export and validate plain walls and window assemblies from centimeter inputs",
     "category":"Object",
 }
 
@@ -10,6 +10,7 @@ import subprocess
 import bpy
 from bpy.props import EnumProperty, FloatProperty, StringProperty, PointerProperty
 from . import jobs
+from .core.window_kit import PLAIN_WALL, WINDOW_WALL, check_runtime
 from .settings import PRESETS, STANDARDS
 
 
@@ -22,6 +23,12 @@ def apply_preset(self,context):
 
 
 class WMK_Settings(bpy.types.PropertyGroup):
+    generation_mode: EnumProperty(name="Generation Mode",items=[
+        (WINDOW_WALL,"Window Wall","Generate a window wall, frame and glass"),
+        (PLAIN_WALL,"Plain Wall","Generate a solid wall module")],default=WINDOW_WALL)
+    wall_width_cm: FloatProperty(name="Width (cm)",default=200,precision=2,step=100,soft_min=0)
+    wall_height_cm: FloatProperty(name="Height (cm)",default=320,precision=2,step=100,soft_min=0)
+    wall_thickness_cm: FloatProperty(name="Thickness (cm)",default=20,precision=2,step=100,soft_min=0)
     preset: EnumProperty(name="Preset",items=[("120x140","120 x 140","Confirmed preset"),
                          ("160x150","160 x 150","Confirmed preset"),("160x230","160 x 230","Confirmed preset"),
                          ("CUSTOM","Custom","Enter opening dimensions in cm")],default="160x150",update=apply_preset)
@@ -30,7 +37,7 @@ class WMK_Settings(bpy.types.PropertyGroup):
     sill_height_cm: FloatProperty(name="Sill Height (cm)",default=PRESETS["160x150"]["sill_height"]*100,precision=2,step=100,soft_min=0)
     output_directory: StringProperty(name="Output Directory",subtype="DIR_PATH",default="//WindowKit_CornerPivot/")
     output_mode: EnumProperty(name="Output Mode",items=[
-        ("PRODUCTION","Production","Validate fully; keep only the blend and three FBXs on success"),
+        ("PRODUCTION","Production","Keep only the editable blend and validated FBXs"),
         ("DEBUG","Debug","Keep all reports, logs and shading diagnostics")],default="PRODUCTION")
     last_status: StringProperty(default="READY",options={"SKIP_SAVE"})
     last_message: StringProperty(default="",options={"SKIP_SAVE"})
@@ -42,7 +49,7 @@ class WMK_Settings(bpy.types.PropertyGroup):
 class WMK_OT_generate(bpy.types.Operator):
     bl_idname = "modular_kit.generate_export"
     bl_label = "Generate & Export"
-    bl_description = "Generate into a new numbered folder, export 3 FBXs and validate; current scene stays intact"
+    bl_description = "Generate, export and validate assets in a new numbered folder"
 
     @classmethod
     def poll(cls,context):
@@ -59,7 +66,7 @@ class WMK_OT_generate(bpy.types.Operator):
             return {"CANCELLED"}
         if not bpy.app.background and not bpy.app.timers.is_registered(jobs.poll):
             bpy.app.timers.register(jobs.poll,first_interval=.25)
-        self.report({"INFO"},"Window Kit started; result status appears in the panel")
+        self.report({"INFO"},"Wall Kit started; result status appears in the panel")
         return {"FINISHED"}
 
 
@@ -108,7 +115,7 @@ class WMK_OT_open_report(bpy.types.Operator):
 
 
 class WMK_PT_panel(bpy.types.Panel):
-    bl_label = "Window Kit " + ".".join(map(str,bl_info["version"]))
+    bl_label = bl_info["name"] + " " + ".".join(map(str,bl_info["version"]))
     bl_idname = "WMK_PT_panel"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
@@ -119,6 +126,18 @@ class WMK_PT_panel(bpy.types.Panel):
         settings = context.scene.window_modular_kit
         controls = layout.column()
         controls.enabled = not jobs.busy()
+        controls.prop(settings,"generation_mode")
+        if settings.generation_mode == PLAIN_WALL:
+            for field in ("wall_width_cm","wall_height_cm","wall_thickness_cm"):
+                controls.prop(settings,field)
+        else:
+            self.draw_window_fields(controls,settings)
+        controls.prop(settings,"output_directory")
+        controls.prop(settings,"output_mode")
+        controls.operator("modular_kit.generate_export",icon="EXPORT")
+        self.draw_result(layout,settings)
+
+    def draw_window_fields(self,controls,settings):
         controls.prop(settings,"preset")
         dimensions = controls.column(align=True)
         dimensions.enabled = settings.preset=="CUSTOM"
@@ -128,9 +147,8 @@ class WMK_PT_panel(bpy.types.Panel):
         fixed.label(text="Wall {:g} x {:g} x {:g} cm".format(*(STANDARDS[key]*100 for key in ("wall_width","wall_depth","wall_height"))))
         fixed.label(text="Frame {:g} x {:g} cm | Glass {:g} mm".format(STANDARDS["frame_visible_width"]*100,STANDARDS["frame_depth"]*100,STANDARDS["glass_thickness"]*1000))
         fixed.label(text="Bevel {:g} mm / {:g} | Smooth {:g} deg".format(STANDARDS["bevel_width"]*1000,STANDARDS["bevel_segments"],STANDARDS["smooth_angle_degrees"]))
-        controls.prop(settings,"output_directory")
-        controls.prop(settings,"output_mode")
-        controls.operator("modular_kit.generate_export",icon="EXPORT")
+
+    def draw_result(self,layout,settings):
         if settings.last_message:
             result = layout.box()
             result.label(text=settings.last_status,icon="CHECKMARK" if settings.last_status=="PASS" else "ERROR" if settings.last_status in {"FAIL","INVALID"} else "INFO")
@@ -152,6 +170,7 @@ CLASSES = (WMK_Settings,WMK_OT_generate,WMK_OT_open_result,WMK_OT_open_folder,WM
 
 
 def register():
+    check_runtime()
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.Scene.window_modular_kit = PointerProperty(type=WMK_Settings)

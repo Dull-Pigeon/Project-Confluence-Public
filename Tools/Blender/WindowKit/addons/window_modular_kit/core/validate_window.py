@@ -19,7 +19,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from window_kit import (Parameters, NAMES, REVISION, BLEND_FILENAME, PIVOT_CONVENTION, check_runtime,
+from window_kit import (Parameters, PlainWallParameters, NAMES, REVISION, BLEND_FILENAME,
+                        PLAIN_WALL, WINDOW_WALL, PIVOT_CONVENTION, check_runtime,
                         make_wall, new_collection, select_only, asset_names, asset_tag, blend_filename,
                         corner_offset)
 
@@ -323,6 +324,22 @@ def wall_exact_volume(obj,p,mesh=None):
     return {"expected_volume_m3":expected,"actual_volume_m3":actual,"absolute_error_m3":abs(actual-expected)}
 
 
+def plain_wall_geometry(obj,p,triangulated=False):
+    details = geometry_quality(obj)
+    require((details["vertices"],details["polygons"])==(8,12 if triangulated else 6),
+            "Plain Wall must be a solid rectangular block")
+    volume = p.wall_width*p.wall_depth*p.wall_height
+    near(details["signed_volume_m3"],volume,max(volume*1e-5,1e-12))
+    for face in obj.data.polygons:
+        for index in face.loop_indices:
+            near((obj.data.corner_normals[index].vector-face.normal).length,0,TOL["normal"])
+    return details
+
+
+def material_slots(obj):
+    return [slot.material.name if slot.material else None for slot in obj.material_slots]
+
+
 def preserve_existing_assets(workspace,record):
     snapshot = json.loads(record.read_text(encoding="utf-8"))
     require(snapshot["status"]=="PASS","Baseline inspection did not pass")
@@ -602,15 +619,23 @@ def main():
             print("FAIL "+label+": "+str(exc),flush=True)
             return None
     try:
-        check("runtime_exact_version_and_API",lambda:(check_runtime(),{"version":bpy.app.version_string,"build_hash":bpy.app.build_hash.decode()})[1])
+        check("runtime_operator_API",lambda:(check_runtime(),{"version":bpy.app.version_string,"build_hash":bpy.app.build_hash.decode()})[1])
         manifest = json.loads((run/"manifest.json").read_text(encoding="utf-8"))
         require(manifest.get("revision")==REVISION,"Use the archived validator for earlier revisions")
         require(manifest.get("pivot")==PIVOT_CONVENTION,"Unexpected manifest pivot convention")
-        p = Parameters(**json.loads((run/"parameters.json").read_text(encoding="utf-8")))
+        mode = manifest.get("generation_mode",WINDOW_WALL)
+        require(mode in (PLAIN_WALL,WINDOW_WALL),"Unknown generation mode")
+        plain = mode==PLAIN_WALL
+        parameter_type = PlainWallParameters if plain else Parameters
+        p = parameter_type(**json.loads((run/"parameters.json").read_text(encoding="utf-8")))
         p.validate()
         NAMES = asset_names(p)
         BLEND_FILENAME = blend_filename(p)
         report["asset_tag"] = asset_tag(p)
+        report["generation_mode"] = mode
+        if plain:
+            report["manual_blender"] = ["Inspect the solid wall and UV0 using a checker texture"]
+            report["manual_ue5"] = ["Review collision and lighting with the target build configuration"]
         report["parameters"] = manifest["parameters"]
         def hashes():
             for name,digest in manifest["sha256"].items():
@@ -624,67 +649,84 @@ def main():
             report["unverified"].append({"item":"Historical asset preservation (no baseline record supplied)","status":"UNVERIFIED"})
         if opts.reference_measurements:
             check("safety/handmade_120x140_reference_FBX_hashes_unchanged",lambda:preserve_handmade_reference(opts.reference_measurements))
-            if asset_tag(p)=="120x140":
+            if not plain and asset_tag(p)=="120x140":
                 check("120x140/measured_handmade_reference_parameters_match",lambda:measured_120x140_parameter_match(opts.reference_measurements,p))
                 report["unverified"].append({"item":"Original handmade glass dimensions (reference absent); new glass uses explicitly user-approved parameters","status":"UNVERIFIED"})
-        check("frame/Weighted_Normal_retention_justified_by_AB_roundtrip",lambda:weighted_normal_evidence(run,manifest,p))
+        if not plain:
+            check("frame/Weighted_Normal_retention_justified_by_AB_roundtrip",lambda:weighted_normal_evidence(run,manifest,p))
         bpy.ops.wm.open_mainfile(filepath=str(run/BLEND_FILENAME))
+        source_names = ("SRC_Wall",) if plain else ("SRC_Wall","SRC_Frame","SRC_Glass")
+        helper_count = 0 if plain else 1
         def structure():
             require(set(bpy.data.collections)=={bpy.data.collections[n] for n in ("SOURCE","EXPORT","HELPERS")},"Unexpected collections")
             exports = list(bpy.data.collections["EXPORT"].objects)
-            require(len(exports)==3 and {o.name for o in exports}==set(NAMES),"EXPORT needs exactly three named objects")
+            require(len(exports)==len(NAMES) and {o.name for o in exports}==set(NAMES),"Unexpected EXPORT objects")
             require(all(o.type=="MESH" and not o.modifiers for o in exports),"EXPORT contains non-mesh or unapplied modifiers")
-            require(len(bpy.data.collections["SOURCE"].objects)==3,"SOURCE count mismatch")
-            require(len(bpy.data.collections["HELPERS"].objects)==1,"HELPERS count mismatch")
+            require(set(bpy.data.collections["SOURCE"].objects.keys())==set(source_names),"Unexpected SOURCE objects")
+            require(len(bpy.data.collections["HELPERS"].objects)==helper_count,"HELPERS count mismatch")
+            require(len(bpy.data.objects)==len(NAMES)+len(source_names)+helper_count,"Unexpected scene objects")
             require(all(o.hide_get() and o.hide_render for o in exports),"EXPORT must be hidden to avoid duplicate surfaces in saved scene")
             require(json.loads(bpy.context.scene["window_parameters_json"])==manifest["parameters"],"Embedded parameters differ")
             require(bpy.context.scene.get("window_kit_revision")==REVISION,"Saved scene revision mismatch")
             require(bpy.context.scene.get("window_kit_pivot")==PIVOT_CONVENTION,"Saved scene pivot mismatch")
+            require(bpy.context.scene.get("window_kit_generation_mode",WINDOW_WALL)==mode,"Saved scene mode mismatch")
             require({"window_kit.py","generate_window.py","validate_window.py","parameters.json"}<=set(bpy.data.texts.keys()),"Embedded reproducibility sources missing")
             near(bpy.context.scene.unit_settings.scale_length,1)
             require(bpy.context.scene.unit_settings.system=="METRIC","Scene not metric")
-            return {"export_meshes":sorted(o.name for o in exports),"source_meshes":3,"helper_meshes_excluded":1,"units":"meters"}
+            return {"export_meshes":sorted(o.name for o in exports),"source_meshes":len(source_names),
+                    "helper_meshes_excluded":helper_count,"units":"meters"}
         check("saved_blend_collections_names_units_and_editability",structure)
         def independence():
             sources = list(bpy.data.collections["SOURCE"].objects)
             exports = list(bpy.data.collections["EXPORT"].objects)
             require(not set(sources)&set(exports),"SOURCE/EXPORT share objects")
-            require(len({o.data.as_pointer() for o in sources+exports})==6,"SOURCE/EXPORT share Mesh datablocks")
+            count = len(sources)+len(exports)
+            require(len({o.data.as_pointer() for o in sources+exports})==count,"SOURCE/EXPORT share Mesh datablocks")
             for obj in exports:
                 require(obj.get("source_object") in {o.name for o in sources},"Export source mapping missing")
-            return {"distinct_objects":6,"distinct_mesh_datablocks":6,"source_geometry_editable":True}
+            return {"distinct_objects":count,"distinct_mesh_datablocks":count,"source_geometry_editable":True}
         check("SOURCE_EXPORT/object_and_mesh_datablock_independence",independence)
-        expected = {
-            NAMES[0]:([-p.wall_width/2,-p.wall_depth/2,0],[p.wall_width/2,p.wall_depth/2,p.wall_height]),
-            NAMES[1]:([-p.opening_width/2,p.frame_front,p.sill_height],
+        expected = {NAMES[0]:([-p.wall_width/2,-p.wall_depth/2,0],[p.wall_width/2,p.wall_depth/2,p.wall_height])}
+        if not plain:
+            expected.update({NAMES[1]:([-p.opening_width/2,p.frame_front,p.sill_height],
                       [p.opening_width/2,p.frame_front+p.frame_depth,p.sill_height+p.opening_height]),
             NAMES[2]:([-p.opening_width/2+p.frame_visible_width-p.glass_overlap,p.glass_y-p.glass_thickness/2,p.sill_height+p.frame_visible_width-p.glass_overlap],
-                      [p.opening_width/2-p.frame_visible_width+p.glass_overlap,p.glass_y+p.glass_thickness/2,p.sill_height+p.opening_height-p.frame_visible_width+p.glass_overlap])}
+                      [p.opening_width/2-p.frame_visible_width+p.glass_overlap,p.glass_y+p.glass_thickness/2,p.sill_height+p.opening_height-p.frame_visible_width+p.glass_overlap])})
         offset = corner_offset(p)
         expected = {name:[list(Vector(point) + offset) for point in pair] for name,pair in expected.items()}
         report["asset_measurements"] = {}
-        for name,source_name in zip(NAMES,("SRC_Wall","SRC_Frame","SRC_Glass")):
+        for name,source_name in zip(NAMES,source_names):
             obj = bpy.data.objects[name]
             transforms = check(name+"/origin_scale_rotation",lambda obj=obj:origin_scale(obj))
             dimensions = check(name+"/bounds",lambda obj=obj,name=name:compare_bounds(bounds(obj),expected[name]))
-            check(name+"/manifold_winding_normals",lambda obj=obj:geometry_quality(obj))
+            check(name+"/manifold_winding_normals",lambda obj=obj:plain_wall_geometry(obj,p) if plain else geometry_quality(obj))
             uv = check(name+"/UV0_policy_degeneracy_overlap",lambda obj=obj,name=name:uv_quality(obj.data,tiled_cube=name==NAMES[0]))
             method = check(name+"/UV_projection_method_and_settings",lambda obj=obj:uv_method_check(obj,p))
-            modifiers = check(source_name+"/modifier_policy",lambda source_name=source_name:modifier_policy(bpy.data.objects[source_name],p))
+            def source_policy():
+                source = bpy.data.objects[source_name]
+                require(material_slots(source)==[slot for slot in material_slots(obj) if slot is not None],
+                        "SOURCE and EXPORT assigned material slots differ")
+                if plain:
+                    require(not source.modifiers,"Plain Wall SOURCE has unexpected modifiers")
+                    require(material_slots(obj)==["M_Wall_Preview"],"Wrong Plain Wall material slots")
+                    return {"modifiers":[],"material_slots":material_slots(obj)}
+                return modifier_policy(source,p)
+            modifiers = check(source_name+"/modifier_policy",source_policy)
             report["asset_measurements"][name] = {"transforms":transforms,"bounds":dimensions,"UV":uv,"UV_projection":method,"source_modifiers":modifiers,"export_modifiers":[]}
-        check("wall/measured_opening_and_through_depth",lambda:opening_measurements(bpy.data.objects[NAMES[0]],p))
-        check("wall/exact_subtracted_volume_no_threshold",lambda:wall_exact_volume(bpy.data.objects[NAMES[0]],p))
         def measured_top():
             obj = bpy.data.objects[NAMES[0]]
             hit = ray(tree_for(obj,p),(0,0,p.sill_height+p.opening_height/2),(0,0,1))
             require(hit is not None,"Opening top absent")
             near(hit.z,p.sill_height+p.opening_height)
             return {"top_z_m":hit.z,"requested_top_z_m":p.sill_height+p.opening_height}
-        check("wall/opening_top_matches_parameters",measured_top)
         check("wall/square_modular_edges_no_bevel",lambda:wall_modular_edges(bpy.data.objects[NAMES[0]],p))
-        check("frame/rail_width_aperture_baked_bevel",lambda:frame_measurements(bpy.data.objects[NAMES[1]],p))
-        check("glass/thickness_overlap_and_surface_clearances",lambda:glass_measurements(bpy.data.objects[NAMES[2]],p))
-        for name,export_name in zip(("SRC_Wall","SRC_Frame","SRC_Glass"),NAMES):
+        if not plain:
+            check("wall/measured_opening_and_through_depth",lambda:opening_measurements(bpy.data.objects[NAMES[0]],p))
+            check("wall/exact_subtracted_volume_no_threshold",lambda:wall_exact_volume(bpy.data.objects[NAMES[0]],p))
+            check("wall/opening_top_matches_parameters",measured_top)
+            check("frame/rail_width_aperture_baked_bevel",lambda:frame_measurements(bpy.data.objects[NAMES[1]],p))
+            check("glass/thickness_overlap_and_surface_clearances",lambda:glass_measurements(bpy.data.objects[NAMES[2]],p))
+        for name,export_name in zip(source_names,NAMES):
             obj = bpy.data.objects[name]
             check(name+"/origin_scale_rotation",lambda obj=obj:origin_scale(obj))
             if name=="SRC_Frame":
@@ -707,7 +749,7 @@ def main():
                     require(error<TOL["length_m"],"Evaluated source and EXPORT coordinates differ")
                     return {"maximum_vertex_coordinate_error_m":error,"vertex_count":len(mesh.vertices)}
                 check(name+"/evaluated_source_matches_EXPORT",source_export_match)
-                if name=="SRC_Wall":
+                if name=="SRC_Wall" and not plain:
                     check(name+"/editable_boolean_and_cutter",lambda:check_boolean(obj,p))
                     check(name+"/evaluated_through_opening",lambda:opening_measurements(obj,p,mesh))
             finally:
@@ -738,8 +780,11 @@ def main():
                     for obj in list(coll.objects):
                         bpy.data.objects.remove(obj,do_unlink=True)
                     bpy.data.collections.remove(coll)
-        check("regression/zero_sill_no_bottom_sliver_temporary_only",floor_regression)
+        if not plain:
+            check("regression/zero_sill_no_bottom_sliver_temporary_only",floor_regression)
         export_vertices = {name:[tuple(v.co) for v in bpy.data.objects[name].data.vertices] for name in NAMES}
+        # The Boolean may allocate an unused empty slot. FBX stores assigned materials.
+        export_slots = {name:[slot for slot in material_slots(bpy.data.objects[name]) if slot is not None] for name in NAMES}
         # Remove the loaded scene's objects from this unsaved validation process so imported
         # names cannot acquire .001 suffixes. On-disk source remains untouched.
         for obj in list(bpy.data.objects):
@@ -749,6 +794,10 @@ def main():
             check(name+"/FBX_binary_units_axes_legacy_rotation_and_corner_local_vertices",
                   lambda path=path,name=name:fbx_metadata(path,export_vertices[name]))
             def roundtrip(name=name,path=path):
+                # Orphan meshes can still reference materials after removing objects.
+                # This process does not save the loaded scene.
+                for material in list(bpy.data.materials):
+                    bpy.data.materials.remove(material,do_unlink=True)
                 result = bpy.ops.import_scene.fbx(filepath=str(path),global_scale=1.0,
                            use_manual_orientation=False,bake_space_transform=False,
                            use_custom_normals=True,use_image_search=False,use_anim=False)
@@ -757,16 +806,21 @@ def main():
                 require(len(objects)==1 and objects[0].type=="MESH",f"Expected one mesh only: {[o.name for o in objects]}")
                 obj = objects[0]
                 require(obj.name==name,f"Wrong FBX object name: {obj.name}")
+                actual_slots = material_slots(obj)
+                require(actual_slots==export_slots[name],f"FBX material slots {actual_slots} differ from EXPORT {export_slots[name]}")
+                require(all(face.material_index<len(actual_slots) for face in obj.data.polygons),"FBX face has an invalid slot index")
                 details = {"name":obj.name,"transforms":origin_scale(obj),"bounds":compare_bounds(bounds(obj),expected[name]),
-                           "geometry":geometry_quality(obj),"uv":uv_quality(obj.data,tiled_cube=name==NAMES[0])}
+                           "geometry":plain_wall_geometry(obj,p,triangulated=True) if plain else geometry_quality(obj),
+                           "uv":uv_quality(obj.data,tiled_cube=name==NAMES[0]),"material_slots":material_slots(obj)}
                 if name==NAMES[0]:
-                    details["opening"] = opening_measurements(obj,p)
-                    details["volume"] = wall_exact_volume(obj,p)
+                    if not plain:
+                        details["opening"] = opening_measurements(obj,p)
+                        details["volume"] = wall_exact_volume(obj,p)
                     details["cube_projection"] = cube_uv_projection_check(obj,p)
                     details["modular_edges"] = wall_modular_edges(obj,p)
-                if name==NAMES[1]:
+                if not plain and name==NAMES[1]:
                     details["frame"] = frame_measurements(obj,p)
-                if name==NAMES[2]:
+                if not plain and name==NAMES[2]:
                     details["glass"] = glass_measurements(obj,p)
                 return details
             try:
@@ -799,7 +853,7 @@ def main():
         uv = "Cube 2.0; Scale/Clip Off; tiling overlap allowed" if item["UV_projection"]["method"]=="CUBE" else "Smart Project; unique 0-1"
         lines.append(f"| {name} | {size} | {y_range} | (0,0,0) / (1,1,1) | {uv} | {modifiers} | None (baked) |")
     lines += ["", "Wall Cube UV0 is for tiling materials, not lightmaps. Projection overlap and UVs outside 0-1 are intentional.",
-              "Wall, frame and glass share the bottom exterior start corner of the full wall at world zero.",
+              "All generated meshes use the full wall's bottom exterior start corner at world zero.",
               "", "Tolerances:","```json",json.dumps(TOL,indent=2),"```",""]
     lines += [f"- {c['status']}: {c['name']}"+(": "+c.get("error","") if c["status"]=="FAIL" else "") for c in report["checks"]]
     lines += ["", "Unverified items:"]+[f"- {item['status']}: {item['item']}" for item in report["unverified"]]

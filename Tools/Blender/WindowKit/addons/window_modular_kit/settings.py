@@ -3,7 +3,7 @@ from dataclasses import asdict
 import json
 import math
 from pathlib import Path
-from .core.window_kit import Parameters
+from .core.window_kit import PLAIN_WALL, WINDOW_WALL, Parameters, PlainWallParameters
 
 ROOT = Path(__file__).resolve().parent
 VARIABLES = ("opening_width", "opening_height", "sill_height")
@@ -42,3 +42,23 @@ def validate_fixed_parameters(data):
     if any(actual[key]!=value for key,value in STANDARDS.items()):
         raise ValueError("Fixed standards differ from the confirmed project presets")
     return p
+
+
+def job_parameters(mode, data):
+    if mode == WINDOW_WALL:
+        return validate_fixed_parameters(data)
+    if mode == PLAIN_WALL:
+        p = PlainWallParameters(**data)
+        p.validate()
+        return p
+    raise ValueError(f"Unknown generation mode: {mode}")
+
+
+def parameters_from_settings(settings):
+    if settings.generation_mode == PLAIN_WALL:
+        return job_parameters(PLAIN_WALL,{
+            "wall_width":settings.wall_width_cm / 100,
+            "wall_height":settings.wall_height_cm / 100,
+            "wall_depth":settings.wall_thickness_cm / 100,
+        })
+    return parameters_from_cm(settings.opening_width_cm,settings.opening_height_cm,settings.sill_height_cm)
