@@ -24,13 +24,18 @@ def main():
     addon = importlib.import_module("window_modular_kit")
     assert addon.bl_info["version"]==(2,2,0),addon.bl_info["version"]
     assert addon.bl_info["name"]=="Wall Kit"
+    assert addon.bl_info["author"]=="Dull-Pigeon (with AI assistance)"
+    assert addon.bl_info["location"]=="3D Viewport > Sidebar > Wall Kit"
     addon.jobs.check_runtime()
     assert "window_modular_kit" in bpy.context.preferences.addons
     assert hasattr(bpy.types.Scene,"window_modular_kit")
     assert bpy.context.scene.window_modular_kit.output_mode=="PRODUCTION"
+    assert bpy.context.scene.window_modular_kit.output_directory=="//WindowKit_CornerPivot/"
     assert hasattr(bpy.types,"WMK_PT_panel")
     assert addon.WMK_PT_panel.bl_label=="Wall Kit 2.2.0"
+    assert addon.WMK_PT_panel.bl_category=="Wall Kit"
     report={"status":"PASS","version":list(addon.bl_info["version"]),"module":addon.__file__,
+            "name":addon.bl_info["name"],"author":addon.bl_info["author"],"sidebar_tab":addon.WMK_PT_panel.bl_category,
             "enabled":True,"panel_registered":True,"default_mode":"PRODUCTION",
             "operation":"install_and_save_preferences" if args.install else "fresh_process_persistence_check"}
     with args.report.open("x",encoding="utf-8") as stream:

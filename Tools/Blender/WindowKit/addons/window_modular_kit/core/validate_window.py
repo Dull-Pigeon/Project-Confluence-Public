@@ -837,7 +837,7 @@ def main():
     report["finished_utc"] = datetime.now(timezone.utc).isoformat()
     with (report_dir/"validation_report.json").open("x",encoding="utf-8") as stream:
         json.dump(report,stream,indent=2,ensure_ascii=False)
-    lines = [f"# Window Modular Kit Revision {REVISION} validation", "", f"Automated result: **{report['status']}**",
+    lines = [f"# Wall Kit R{REVISION} validation", "", f"Automated result: **{report['status']}**",
              f"Specification: {report.get('asset_tag','unknown')}",
              f"Passed: {len(report['checks'])-failed}; failed: {failed}","",
              "This is not GUI or UE5 approval.","", "Measured dimensions, origins, UVs and modifiers:","",

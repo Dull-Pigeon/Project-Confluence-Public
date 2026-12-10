@@ -1,5 +1,7 @@
 # Modular Building System T0
 
+**Status: Archived.** Building System T0 is the completed facade-driven prototype. [Building System T1 technical documentation](Space-driven-Building-System.md)
+
 ## Overview
 
 The system creates repeatable rectangular building shells for the Confluence district blockout. A level designer places a building, chooses the width and depth in modules and the floor count, then authors the cell pattern independently on each side. The shell assembles four facade actors, four corner columns, and one roof slab from a small static mesh kit.
@@ -31,7 +33,7 @@ flowchart TD
 
 ## Facade generation
 
-Each facade is a `Columns` by `Floors` grid. The manually authored `ModuleTypes` array must contain exactly `Columns * Floors` entries. For zero-based `floor` and `column`, the array index is `floor * Columns + column`. The module pivot is at `((column + 0.5) * ModuleWidth, 0, floor * ModuleHeight)` in facade-local coordinates. The half-bay offset follows from the shared bottom-center pivot of the wall, frame, and glass meshes. T0 uses R01 assets. [Window Kit 2.1.1](../Tools/Blender/WindowKit/README.md) generates R02 corner-pivot assets for a separate import and placement workflow.
+Each facade is a `Columns` by `Floors` grid. The manually authored `ModuleTypes` array must contain exactly `Columns * Floors` entries. For zero-based `floor` and `column`, the array index is `floor * Columns + column`. The module pivot is at `((column + 0.5) * ModuleWidth, 0, floor * ModuleHeight)` in facade-local coordinates. The half-bay offset follows from the shared bottom-center pivot of the wall, frame, and glass meshes. T0 uses R01 assets. [Window Kit 2.1.1](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/window-kit-v2.1.1) generates R02 corner-pivot assets for a separate import and placement workflow.
 
 | `ModuleTypes` value | Generated module |
 | --- | --- |

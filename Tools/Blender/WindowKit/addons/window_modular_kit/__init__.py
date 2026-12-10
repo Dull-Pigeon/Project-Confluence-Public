@@ -1,6 +1,6 @@
 bl_info = {
-    "name":"Wall Kit", "author":"Window Modular Kit", "version":(2,2,0),
-    "blender":(5,2,3), "location":"View3D > Sidebar > Modular Kit",
+    "name":"Wall Kit", "author":"Dull-Pigeon (with AI assistance)", "version":(2,2,0),
+    "blender":(5,2,3), "location":"3D Viewport > Sidebar > Wall Kit",
     "description":"Generate, export and validate plain walls and window assemblies from centimeter inputs",
     "category":"Object",
 }
@@ -119,7 +119,7 @@ class WMK_PT_panel(bpy.types.Panel):
     bl_idname = "WMK_PT_panel"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Modular Kit"
+    bl_category = bl_info["name"]
 
     def draw(self,context):
         layout = self.layout

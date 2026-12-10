@@ -4,17 +4,11 @@ Wall Kit **2.2.0** generates plain walls and window-wall, frame and glass assemb
 
 ## Installation lifecycle
 
-Build the self-contained legacy Add-on ZIP from this directory:
-
-```sh
-python scripts/build_addon.py
-```
-
-In Blender Preferences > Add-ons > Install from Disk, select the ZIP and enable **Wall Kit**. Save preferences if automatic preference saving is disabled. The panel is in **3D Viewport > Sidebar (N) > Modular Kit**. The existing `window_modular_kit` package, operator IDs and saved scene configuration continue to work after an update.
+Download the installer and open **Preferences → Add-ons → Install from Disk** in Blender. Select the ZIP, enable **Wall Kit** and save preferences if automatic preference saving is disabled. In the 3D Viewport, press **N** and select the **Wall Kit** tab. [Download Wall Kit 2.2.0 ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.2.0/wall_kit_v2_2_0.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.2.0)
 
 To update, finish any active job, close Blender and restart with a fresh scene, disable the previous version, install the newer ZIP with Overwrite enabled, then enable it and save preferences. Restart Blender to ensure all modules use the new version. To uninstall, finish active jobs, disable the Add-on, select Remove in its Preferences entry and save preferences. Uninstalling does not delete generated assets.
 
-The packager writes `dist/wall_kit.zip` by default and refuses overwriting. Use `--output` to choose a filename. Installers are distributed separately from source.
+The existing `window_modular_kit` package, operator IDs and saved scene configuration continue to work after an update. To build a ZIP from source, run `python scripts/build_addon.py` from this directory. The packager writes `dist/wall_kit.zip` by default and refuses overwriting. Use `--output` to choose a filename.
 
 ## Parameters and operation
 
