@@ -71,7 +71,7 @@ In the first case, the front segment owns both corner posts. The two returns mee
 
 ## Corner Origin and transform composition
 
-R02 uses the **bottom exterior start corner** for Wall, Frame, Glass and Plain Wall. In Unreal's tested import basis, +X runs along the wall, local −Y runs inward, and +Z runs up. A standard 20 cm wall has bounds from `(0, -20, 0)` to `(200, 0, 320)` cm. For a window module the frame and glass share the full wall's origin. T0 retains its original R01 bottom-center meshes for facade placement. [Wall Kit and R02 export](../Tools/Blender/WindowKit/README.md)
+R02 uses the **bottom exterior start corner** for Wall, Frame, Glass and Plain Wall. In Unreal's tested import basis, +X runs along the wall, local −Y runs inward, and +Z runs up. A standard 20 cm wall has bounds from `(0, -20, 0)` to `(200, 0, 320)` cm. For a window module the frame and glass share the full wall's origin. T0 retains its original R01 bottom-center meshes for facade placement. [Wall Kit and R02 export](../Tools/Blender/WallKit/README.md)
 
 Each generator builds a local part transform and feeds it into the first input of Unreal's `ComposeTransforms`. The unit transform goes into the second input. This applies each part's local offset and orientation in the unit's frame. `AddWall` composes each 200 cm bay step with the incoming transform in the same order, including when it receives the already-composed rear-wall transform from the balcony. Instances are added in component-local space.
 
