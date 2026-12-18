@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 WINDOW_WALL = "WINDOW_WALL"
 PLAIN_WALL = "PLAIN_WALL"
 REVISION = "02"
-BLEND_FILENAME = f"Window_Modular_Kit_160x150_R{REVISION}.blend"
+BLEND_FILENAME = f"Wall_Kit_160x150_R{REVISION}.blend"
 PIVOT_CONVENTION = "BOTTOM_EXTERIOR_START_CORNER"
 NAMES = ("SM_Wall_Window_160x150", "SM_Window_Frame_160x150",
          "SM_Window_Glass_160x150")
@@ -49,7 +49,7 @@ def asset_names(p):
 
 
 def blend_filename(p):
-    label = "Plain_Wall" if p.generation_mode == PLAIN_WALL else "Window_Modular_Kit"
+    label = "Plain_Wall" if p.generation_mode == PLAIN_WALL else "Wall_Kit"
     return f"{label}_{asset_tag(p)}_R{REVISION}.blend"
 
 

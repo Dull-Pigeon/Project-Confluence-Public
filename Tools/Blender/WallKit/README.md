@@ -1,12 +1,12 @@
 # Wall Kit
 
-Wall Kit **2.2.0** generates plain walls and window-wall, frame and glass assemblies for [Project Confluence](../../../README.md). Both modes use the R02 bottom corner pivot. Blender **5.2.3 LTS** is the maintained production and regression baseline. Other builds are outside the regression matrix. The add-on uses the Python standard library and Blender API.
+Wall Kit **2.2.1** generates plain walls and window-wall, frame and glass assemblies for [Project Confluence](../../../README.md). Both modes use the R02 bottom corner pivot. Blender **5.2.3 LTS** is the maintained production and regression baseline. Other builds are outside the regression matrix. The add-on uses the Python standard library and Blender API.
 
 ## Installation lifecycle
 
-Download the installer and open **Preferences → Add-ons → Install from Disk** in Blender. Select the ZIP, enable **Wall Kit** and save preferences if automatic preference saving is disabled. In the 3D Viewport, press **N** and select the **Wall Kit** tab. [Download Wall Kit 2.2.0 ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.2.0/wall_kit_v2_2_0.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.2.0)
+Download the installer and open **Preferences → Add-ons → Install from Disk** in Blender. Select the ZIP, enable **Wall Kit** and save preferences if automatic preference saving is disabled. In the 3D Viewport, press **N** and select the **Wall Kit** tab. [Download Wall Kit 2.2.1 ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.2.1/wall_kit_v2_2_1.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.2.1)
 
-To update, finish any active job, close Blender and restart with a fresh scene, disable the previous version, install the newer ZIP with Overwrite enabled, then enable it and save preferences. Restart Blender to ensure all modules use the new version. To uninstall, finish active jobs, disable the Add-on, select Remove in its Preferences entry and save preferences. Uninstalling does not delete generated assets.
+To update, finish active jobs, disable the previous version, save preferences and restart Blender. Install the new ZIP with Overwrite enabled, then enable Wall Kit and save preferences. To uninstall, finish active jobs, disable the Add-on, select Remove in its Preferences entry and save preferences. Uninstalling does not delete generated assets.
 
 The existing `window_modular_kit` package, operator IDs and saved scene configuration continue to work after an update. To build a ZIP from source, run `python scripts/build_addon.py` from this directory. The packager writes `dist/wall_kit.zip` by default and refuses overwriting. Use `--output` to choose a filename.
 
@@ -22,7 +22,7 @@ Select an output root and output mode, then click **Generate & Export**. The pan
 | 160 x 150 | 160 / 150 cm | 80 cm |
 | 160 x 230 | 160 / 230 cm | 0 cm |
 
-Presets read the included confirmed JSON files. Custom permits opening width, opening height and sill height changes only. The default output root `//WindowKit_CornerPivot/` is relative to the saved blend. Use a dedicated Corner Pivot output root for existing scenes that have a saved output path. An unsaved scene requires an absolute output directory.
+Presets read the included confirmed JSON files. Custom permits opening width, opening height and sill height changes only. The default output root `//WallKit_CornerPivot/` is relative to the saved blend. Use a dedicated Corner Pivot output root for existing scenes that have a saved output path. An unsaved scene requires an absolute output directory.
 
 ## Output modes
 
@@ -33,7 +33,7 @@ Presets read the included confirmed JSON files. Custom permits opening width, op
   SM_Wall_Window_160x150.fbx
   SM_Window_Frame_160x150.fbx
   SM_Window_Glass_160x150.fbx
-  Window_Modular_Kit_160x150_R02.blend
+  Wall_Kit_160x150_R02.blend
 ```
 
 A standard Plain Wall run contains `SM_Wall_Plain_200x320x20.fbx` and `Plain_Wall_200x320x20_R02.blend`. The dimension token is width × height × thickness in centimeters. Decimal points use `p`, as in `SM_Wall_Plain_250p5x280x16p25.fbx`.
@@ -83,7 +83,7 @@ Run the regression in the Blender 5.2.3 LTS release build.
 
 For isolated ZIP-install testing, add `--package <ZIP>` and set `BLENDER_USER_SCRIPTS` to an existing `user_scripts` directory beside the new test directory before launching Blender. This does not replace the user's installed version. `tests/installation.py` supports an explicit installation followed by a separate-process persistence check; it changes preferences only with `--install`.
 
-The Wall Kit 2.2.0 ZIP passed 19 regression checks in Blender 5.2.3 LTS, plus an install and a fresh-process persistence check. The 120 × 140, 160 × 150 and 160 × 230 Window Wall presets passed 52 asset checks each. Plain Walls at 200 × 20 × 320 cm, 200 × 10 × 320 cm and 250.5 × 16.25 × 280 cm passed 17 asset checks each. Plain Wall sizes here use width × thickness × height.
+The Wall Kit 2.2.1 ZIP passed 19 regression checks in Blender 5.2.3 LTS, plus an install and a fresh-process persistence check. The 120 × 140, 160 × 150 and 160 × 230 Window Wall presets passed 52 asset checks each. Plain Walls at 200 × 20 × 320 cm, 200 × 10 × 320 cm and 250.5 × 16.25 × 280 cm passed 17 asset checks each. Plain Wall sizes here use width × thickness × height.
 
 Length tolerance is 1e-5 m, transforms 1e-6, normals 2e-4 and UV recomputation 1e-6. Automatic PASS does not certify visual appearance or UE5 integration.
 

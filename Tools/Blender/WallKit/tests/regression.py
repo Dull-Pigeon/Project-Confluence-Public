@@ -67,7 +67,7 @@ def main():
         from window_modular_kit.core.window_kit import PLAIN_WALL, WINDOW_WALL, asset_names, blend_filename, corner_offset
         from window_modular_kit.settings import PRESETS, parameters_from_settings
         addon.jobs.check_runtime()
-        assert addon.bl_info["version"]==(2,2,0)
+        assert addon.bl_info["version"]==(2,2,1)
         assert addon.bl_info["name"]=="Wall Kit"
         app_version = addon.bl_info["version"]
         settings = bpy.context.scene.window_modular_kit

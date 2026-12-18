@@ -1,5 +1,5 @@
 bl_info = {
-    "name":"Wall Kit", "author":"Dull-Pigeon (with AI assistance)", "version":(2,2,0),
+    "name":"Wall Kit", "author":"Dull-Pigeon (with AI assistance)", "version":(2,2,1),
     "blender":(5,2,3), "location":"3D Viewport > Sidebar > Wall Kit",
     "description":"Generate, export and validate plain walls and window assemblies from centimeter inputs",
     "category":"Object",
@@ -35,7 +35,7 @@ class WMK_Settings(bpy.types.PropertyGroup):
     opening_width_cm: FloatProperty(name="Opening Width (cm)",default=PRESETS["160x150"]["opening_width"]*100,precision=2,step=100,soft_min=0)
     opening_height_cm: FloatProperty(name="Opening Height (cm)",default=PRESETS["160x150"]["opening_height"]*100,precision=2,step=100,soft_min=0)
     sill_height_cm: FloatProperty(name="Sill Height (cm)",default=PRESETS["160x150"]["sill_height"]*100,precision=2,step=100,soft_min=0)
-    output_directory: StringProperty(name="Output Directory",subtype="DIR_PATH",default="//WindowKit_CornerPivot/")
+    output_directory: StringProperty(name="Output Directory",subtype="DIR_PATH",default="//WallKit_CornerPivot/")
     output_mode: EnumProperty(name="Output Mode",items=[
         ("PRODUCTION","Production","Keep only the editable blend and validated FBXs"),
         ("DEBUG","Debug","Keep all reports, logs and shading diagnostics")],default="PRODUCTION")

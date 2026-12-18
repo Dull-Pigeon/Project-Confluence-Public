@@ -1,7 +1,7 @@
 # Local package builds and generated test/asset output
 /dist/
 /output/
-WindowKit_Output/
+WallKit_CornerPivot/
 __pycache__/
 *.py[cod]
 *.blend
