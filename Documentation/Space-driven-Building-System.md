@@ -1,43 +1,73 @@
 # Space-driven Building Assembly
 
-Building System T1 is the active architectural assembly system in Project Confluence. It lays out a row of spatial units and lets each unit position its own walls and slabs. The completed facade-driven T0 prototype assembled a rectangular shell from four independently authored facade grids. It remains documented as an archived implementation. [Modular Building System T0](Modular-Building-System.md)
+Building System T1 is the active architectural assembly system in Project Confluence. It lays out a single row of spatial units in Unreal Engine 5.9. The completed facade-driven T0 prototype assembled a rectangular shell from four independently authored facade grids. It remains documented as an archived implementation. [Modular Building System T0](Modular-Building-System.md)
 
-The Building 01 design study exposed the placement problem. A balcony can extend toward the street even when its rear wall sits inside the facade line. The public before-and-after images are from that design study. The parametric balcony below implements the underlying placement rules. [Project Confluence balcony design study](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-designing-architecture-to-adapt/)
+In the [Building 01 design study](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-designing-architecture-to-adapt/), a balcony can extend toward the street even when its rear wall sits inside the facade line. A facade grid describes where the bays go. To place a railing or close a recess, the system also needs the floor edge, the depth behind the wall and the extent of the ceiling above. T1 groups those decisions within a spatial unit.
 
 ## Spatial units and generators
 
-| Blueprint or data type | Implemented responsibility |
-| --- | --- |
-| `ST_SpatialUnit` | Stores `Type`, `Span`, `WallType`, `Insert` and `Extension`. `Insert` is passed to the balcony function as `Inset`. The struct defaults to one wall bay with a 160 × 150 cm window, a 150 cm inset and a 50 cm extension. |
-| `E_SpatialUnitType` | Selects `Wall`, `Balcony` or `Empty`. An empty unit emits no geometry and still advances the row by its span. |
-| `E_WallType` | Selects `SolidWall`, `Window_160x150` or `Window_160x230`. |
-| `BP_FloorAssembly` | The Construction Script clears both generators and runs `BuildSpatialRow`. The row accumulates `Span × UnitWidth` along local +X. `BuildSpatialUnit` dispatches the unit to a generator. |
-| `BP_WallGenerator` | `AddWall` places one bay per span step using `ModuleWidth`. `AddWindowModule` adds the wall, frame and glass at the same transform. Regular wall units and balcony rear walls use the same Wall Generator actor. |
-| `BP_BalconyGenerator` | `AddBalcony` calls the shared `AddWall` for the rear wall, then calls `AddSideWalls` and `AddSlabs` for the balcony-specific instances. |
+`BP_FloorAssembly` owns four sibling Child Actors. Its Construction Script gets their references and calls `BuildSpatialRow`. The diagram shows how a row uses those actors. An arrow from Balcony to another generator means a call to the same actor the floor already owns.
 
 ```mermaid
 flowchart TD
-    Row["BP_FloorAssembly<br/>BuildSpatialRow → BuildSpatialUnit"]
-    Wall["BP_WallGenerator<br/>AddWall → AddWindowModule"]
-    Balcony["BP_BalconyGenerator<br/>AddBalcony"]
-    Parts["AddSideWalls and AddSlabs"]
-    Row -->|Wall| Wall
-    Row -->|Balcony| Balcony
+    Floor["BP_FloorAssembly"] --> Row["BuildSpatialRow"]
+    Row --> Unit["BuildSpatialUnit"]
+    Unit -->|Wall| Wall["BP_WallGenerator"]
+    Unit -->|Wall slabs| Slab["BP_SlabGenerator"]
+    Unit -->|Balcony| Balcony["BP_BalconyGenerator"]
+    Unit -->|Empty| Gap["Reserve width"]
     Balcony -->|Rear wall| Wall
-    Balcony --> Parts
+    Balcony -->|Floor and ceiling| Slab
+    Balcony -->|Exposed edges| Rail["BP_RailingGenerator"]
 ```
 
-## Balcony placement
+At the start of a rebuild, `BuildSpatialRow` clears each generator once and resets `CurrentOffset` to zero. For each positive span, it places the unit at `(CurrentOffset, 0, 0)`, dispatches by type, then advances along local +X by `Span × UnitWidth`. An empty unit consumes that width without emitting geometry. Non-positive spans are skipped.
 
-The base module is **200 cm wide**, with a **320 cm wall height** and a **340 cm floor-to-floor standard**. The current row does not stack storeys. The standard wall is 20 cm thick, the balcony side walls are 10 cm thick, and each slab is 10 cm thick.
+| Generator | What it adds | Instanced mesh components |
+| --- | --- | ---: |
+| `BP_WallGenerator` | `AddWall` repeats a solid or window bay every `ModuleWidth`. `AddWindowModule` places wall, frame and glass at the same transform. Regular walls and balcony rear walls share this actor. | 7 |
+| `BP_BalconyGenerator` | `AddBalcony` places the rear wall through the Wall Generator, builds side walls and passes slab and railing requests to its peers. | 1 |
+| `BP_SlabGenerator` | `AddSlab` scales a single 200 × 200 × 10 cm mesh to each requested footprint. | 1 |
+| `BP_RailingGenerator` | `AddRailingSegment` fits a handrail, posts, bottom rails and pickets between two anchors. | 4 |
 
-| Part | Unit-local placement |
-| --- | --- |
-| Rear wall | Starts at `(0, -Inset, 10)` cm. The shared wall generator repeats it over the requested span. A regular wall unit also starts 10 cm above its unit origin. |
-| Side walls | Start at `(10, 0, 10)` and `(Width, 0, 10)` cm, with −90° yaw. Their length scales by `Inset / 200`. With the R02 pivot and 10 cm thickness, the outer side faces sit at the nominal span boundaries. |
-| Lower and upper slabs | Start at `(0, Extension, 0)` and `(0, Extension, 330)` cm. X scale is `Width / 200`. Y scale is `(Inset + Extension + 20) / 200`, extending under the rear wall's 20 cm thickness. Z scale stays at 1. |
+Each instanced static mesh component groups placements of one mesh across the row. When the last balcony becomes an empty span, an empty instance array is a valid result. Unreal's editor can otherwise restore cached instances after construction. The **Confluence Generated Instances** plugin protects intentional clears made by the parent while allowing existing instances to survive a generator-only recompile.
 
-For example, two bays give a 400 cm span. With a 150 cm inset and a 50 cm extension, the rear wall begins at local Y = −150 cm. Each slab projects 50 cm forward and spans 220 cm in depth, including the rear wall footprint. The lower slab supports the walls at Z = 10 cm, and the upper slab finishes at Z = 340 cm.
+## Row and unit parameters
+
+A shared rear edge keeps adjacent slabs aligned. A designer can vary the depth of each recess, extend one balcony toward the street or give it a deeper canopy without moving that edge. All distances below are in centimetres.
+
+| Owner | Field | Default | Scope |
+| --- | --- | --- | --- |
+| Floor Assembly | `UnitWidth` | 200 | Width per span step. Keep it aligned with the Wall Generator's `ModuleWidth` of 200. |
+| Floor Assembly | `UnitDepth` | 200 | Depth from the facade line to the back of every slab in the row. |
+| Floor Assembly | `WallHeight`, `FloorHeight` | 320, 340 | Design standards. The current meshes and slab offsets assume these heights. |
+| `ST_SpatialUnit` | `Unit Type` | `Wall` | `E_SpatialUnitType` selects `Wall`, `Balcony` or `Empty`. |
+| `ST_SpatialUnit` | `Span` | 1 | Integer number of bays. |
+| `ST_SpatialUnit` | `Wall Type` | `Window_160x150` | `E_WallType` also offers `Window_160x230` and `SolidWall`. Applies to regular and recessed walls. |
+| `ST_SpatialUnit` | `Balcony Settings` | Defaults below | Nested `ST_BalconySettings`, used only for a balcony. |
+| `ST_BalconySettings` | `Inset` | 150 | Distance inward to the exterior face of the rear wall. |
+| `ST_BalconySettings` | `Floor Extension` | 50 | Outward projection of the lower slab. Determines the railing layout. |
+| `ST_BalconySettings` | `Ceiling Extension` | 0 | Independent outward projection of the upper slab. |
+
+## Slab and balcony placement
+
+Take the facade as Y = 0, with +Y toward the street. Let `W` be the unit width, `D` the row depth and `I` the inset. The floor slab occupies Z = 0…10 and the ceiling slab Z = 330…340. The 320 cm walls stand between them.
+
+- **Wall.** The wall starts at `(0, 0, 10)`. `AddWallSlabs` requests two slabs of width `W` and depth `D`, both flush with the facade.
+- **Balcony.** `AddSlabs` requests each slab separately. For projection `E` (floor or ceiling), its origin is `(0, E, Z)` at the slab base. The scale is `(W / 200, (D + E) / 200, 1)`. Both slabs reach back to Y = −D regardless of the inset.
+- **Rear wall.** The shared wall starts at `(0, −I, 10)` and occupies 20 cm behind that face. It retains the full bay width, keeping the window frames and glass aligned.
+- **Side walls.** For a positive inset, `AddSideWalls` places a pair from Y = 0 to −I. A second pair starts behind the rear wall at Y = −I − 20 only when `D − I − 20` is positive. This split leaves room for the full-width rear wall. Each pair starts at X = 10 and X = W, with Z = 10 and −90° yaw. Scaling local X by `segment length / 200` keeps the 10 cm thickness inside each boundary.
+
+### Two 400 cm balconies
+
+Both examples use two bays and a 150 cm inset. The rear wall spans Y = −170…−150. Changing the canopy leaves the railing on the floor edge.
+
+| Row depth | Floor / ceiling projection | Floor Y range (depth) | Ceiling Y range (depth) | Side lengths per side | Railing |
+| ---: | ---: | --- | --- | --- | --- |
+| 200 | 50 / 0 | −200…50 (250) | −200…0 (200) | 150 + 30 | Front and two returns |
+| 240 | 0 / 73 | −240…0 (240) | −240…73 (313) | 150 + 70 | Front only |
+
+In the first case, the front segment owns both corner posts. The two returns meet those posts without duplicating them. In the second, the handrail reaches the side walls. [Adaptive railing layout](Railing-Generator.md) works through the spacing calculation, short returns and five projection settings.
 
 ## Corner Origin and transform composition
 
@@ -47,12 +77,20 @@ Each generator builds a local part transform and feeds it into the first input o
 
 ## Blueprint Snapshot Exporter
 
-The editor-only exporter turns saved Architecture Blueprints, user-defined structs and enums into versioned implementation records. The workflow is to save the assets, run **Tools → Export Confluence Blueprint Snapshots** or the commandlet, review the asset index and changes, then commit the snapshots alongside the Blueprint changes in the private repository.
+The editor-only exporter turns saved Architecture Blueprints, user-defined structs and enums into versioned implementation records. Saving and exporting a revision gives reviewers a way to compare the assembly logic alongside the changed assets.
 
 Each graph has native Unreal node text plus structured JSON for nodes, pins and links. Asset JSON records readable defaults, component templates, enum entries and direct package dependencies. Runtime-generated components and level-instance overrides require separate inspection.
 
-The post-archive UE 5.8.4 run exported **3 Blueprints, 1 struct, 2 enums and 15 graphs** into 37 files. A migration run removed 35 obsolete files, and two repeat exports left the 37 files byte-identical. The three active Blueprints compiled with zero errors or warnings. Earlier UE 5.8.4 prototype checks exercised variable span, independent inset and extension, shared rear-wall generation, the 340 cm slab envelope, and placement with a rotated and scaled unit transform.
+## Validation and remaining work
 
-## Remaining work
+| Evidence | Scope |
+| --- | --- |
+| UE 5.8.4 prototype | Earlier checks covered variable spans, shared rear walls, the 340 cm envelope and placement with a rotated and scaled unit transform. |
+| UE 5.9.0 migration | The district map passed Map Check without errors or warnings. Mixed rows matched the earlier engine's instance transforms after a full rebuild. These checks predate the current railing layout. |
+| UE 5.9 automated checks | The five active T1 Blueprints compiled without errors or warnings. A 47-case geometry run covered spans of one to three bays, three wall types and row depths of 200 and 240 cm. Additional checks covered wall contacts, shared railing corners, repeated rebuilds, a transformed row and save/reload. |
+| Author review | The single-row layout, balcony structure and railing samples passed visual and functional review. |
+| Documentation review | Static checks compared saved defaults, dependencies, graph links and native node text. Recalculated component counts matched the recorded cases. This review did not rerun Unreal. |
 
-Railings, four-sided assembly, multi-storey stacking, shared boundaries between units and the complete Building 01 assembly are pending.
+Keep `Inset + 20 ≤ UnitDepth` to fit the rear wall inside the slab. A missing rear side segment does not clamp the wall position. Scaling meshes can stretch surface textures.
+
+The current system handles a straight row. Turning a building corner, enclosing four sides, stacking storeys and assigning shared boundaries between adjacent units remain open. The complete Building 01 assembly is still planned.
