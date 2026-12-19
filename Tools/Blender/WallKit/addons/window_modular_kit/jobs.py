@@ -96,12 +96,12 @@ def start(settings):
     binary = str(Path(bpy.app.binary_path).resolve(strict=True))
     raw = settings.output_directory.strip()
     if not raw:
-        raise ValueError("Choose an Output Directory / 请选择输出目录")
+        raise ValueError("Choose an Output Directory")
     if raw.startswith("//") and not bpy.data.filepath:
-        raise ValueError("Choose an absolute Output Directory for an unsaved scene / 未保存工程请选绝对输出目录")
+        raise ValueError("Choose an absolute Output Directory for an unsaved scene")
     root = Path(bpy.path.abspath(raw)).expanduser().resolve()
     if root.exists() and not root.is_dir():
-        raise ValueError("Output Directory is a file / 输出路径不是目录")
+        raise ValueError("Output Directory is a file")
     run = reserve_output(root,p)
     request = {"workflow":"BLENDER_NATIVE_UI","parameters":asdict(p),"generation_mode":p.generation_mode,
                "preset":settings.preset if p.generation_mode != PLAIN_WALL else None,

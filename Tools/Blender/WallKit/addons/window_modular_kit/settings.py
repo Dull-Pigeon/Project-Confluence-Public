@@ -18,18 +18,18 @@ for tag,preset in PRESETS.items():
 def parameters_from_cm(width,height,sill):
     values = (width,height,sill)
     if not all(isinstance(value,(float,int)) and math.isfinite(value) for value in values):
-        raise ValueError("Dimensions must be finite numbers / 尺寸必须是有效数字")
+        raise ValueError("Dimensions must be finite numbers")
     if width<=0 or height<=0:
-        raise ValueError("Opening Width and Height must be positive / 开口宽高必须大于零")
+        raise ValueError("Opening Width and Height must be positive")
     if sill<0:
-        raise ValueError("Sill Height cannot be negative / 窗台高度不能为负")
+        raise ValueError("Sill Height cannot be negative")
     if width>=STANDARDS["wall_width"]*100:
-        raise ValueError("Opening Width must be below 200cm / 开口宽度必须小于 200cm")
+        raise ValueError("Opening Width must be below 200cm")
     if height+sill>=STANDARDS["wall_height"]*100:
-        raise ValueError("Height + Sill must be below 320cm, keeping a top wall / 开口顶须低于 320cm")
+        raise ValueError("Height + Sill must be below 320cm, keeping a top wall")
     minimum_cm = 2*(STANDARDS["frame_visible_width"]+STANDARDS["bevel_width"])*100+.001
     if min(width,height)<=minimum_cm:
-        raise ValueError(f"Opening Width and Height must exceed {minimum_cm:.3f}cm for the frame/bevel / 开口过小")
+        raise ValueError(f"Opening Width and Height must exceed {minimum_cm:.3f}cm for the frame/bevel")
     p = Parameters(**STANDARDS,**dict(zip(VARIABLES,(value/100 for value in values))))
     p.validate()
     return p
