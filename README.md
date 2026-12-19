@@ -8,11 +8,18 @@ Project Confluence is an Unreal Engine 5.9 environment project about a dense coa
 
 | System | Documentation and implementation |
 | --- | --- |
-| **Building System T1 · In development** assembles a single row of walls, balconies and empty spans. Four generators place wall modules, build recessed balconies, project floor and ceiling slabs independently and fit railings to exposed edges. | [Space-driven Building Assembly](Documentation/Space-driven-Building-System.md) · [Adaptive railing layout](Documentation/Railing-Generator.md) |
+| **Building System T1 · In development** plans four connected facades and stacks storeys with independent footprints and offsets. | [Space-driven Building Assembly](Documentation/Space-driven-Building-System.md) · [Adaptive railing layout](Documentation/Railing-Generator.md) |
+| **Building Configurator** edits a local floor plan, previews the building in 3D and applies a reviewed draft to one selected Unreal instance. | [Visual editing workflow](Documentation/Building-Configurator.md) |
 | **Building System T0 · Archived** assembles four authored facades, corner columns and a roof slab into a rectangular shell. | [Facade-driven prototype](Documentation/Modular-Building-System.md) |
 | **Wall Kit 2.2.1** generates R02 solid walls and window-wall, frame and glass assemblies. Blender 5.2.3 LTS is the maintained baseline. | [Tool documentation](Tools/Blender/WallKit/README.md) · [Download 2.2.1 ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.2.1/wall_kit_v2_2_1.zip) · [Add-on source](Tools/Blender/WallKit/addons/window_modular_kit/) · [Packager](Tools/Blender/WallKit/scripts/) · [Tests](Tools/Blender/WallKit/tests/) |
 | **Blender railing script** generates four reusable meshes for posts, pickets, handrails and bottom rails. | [Usage and dimensions](Tools/Blender/Railings/README.md) · [Python script](Tools/Blender/Railings/build_railing.py) |
 
-The project author defined the architectural requirements and asset standards, directed visual iteration and tested the results in Unreal. AI assisted with Blueprint implementation, plugin and tool development, testing and documentation.
+## One balcony, two views
+
+![The T1 configurator highlights the same balcony in plan and on the third floor of a six-storey preview](Media/BuildingSystemT1/floor-03-split.png)
+
+[Follow the edit from plan to Unreal](Documentation/Building-Configurator.md#remove-a-balcony-without-shifting-its-neighbours) to see how clearing two bays leaves the rest of the facade aligned.
+
+The project author designed the Spatial Unit system with visual editing in mind from the start. The author set the requirements, defined how edits should behave, directed the visual design and tested and approved the tools. AI implemented the Blueprints, plugins and editor tools, ran automated checks and assisted with documentation.
 
 [Technical Art Portfolio](https://dull-pigeon.github.io/Technical-Art-Portfolio/) · [Third-party asset credits](Documentation/Third-Party-Assets.md)

@@ -7,6 +7,10 @@ A 400 cm balcony needs five front posts both when it sits inside a recess and wh
 
 All dimensions are in centimetres. These are visual design targets for an environment art project. The layout has no real-world building code or safety certification.
 
+![Unreal close-up of the handrail meeting the side wall of a recessed balcony](../Media/BuildingSystemT1/handrail-ends.webp)
+
+*In this Unreal study the last post sits clear of the wall. The handrail continues past its centre to meet the wall face.*
+
 ## A 400 cm balcony
 
 Hold the inset at 150 and change only the floor extension. The ceiling can project independently. Counts include both returns where present.
@@ -64,4 +68,6 @@ The [standalone Blender script](../Tools/Blender/Railings/README.md) builds the 
 
 ## Limits
 
-Straight runs must be at least 8 when either endpoint creates a post, or 6 when neither does. Runs over 10,000 are skipped. Corner sharing applies within one balcony. Adjacent balconies still generate their own returns. A common railing along a shared boundary would need a rule for neighbouring floors with different projections.
+Straight runs must be at least 8 when either endpoint creates a post, or 6 when neither does. Runs over 10,000 are skipped. The shared posts described here belong to one balcony. A [building corner](Space-driven-Building-System.md#closing-four-facades) reserves wall and slab space on two facades. It does not join their railings. Adjacent balconies still generate their own returns. A common railing along a shared boundary would need a rule for neighbouring floors with different projections.
+
+[Edit a balcony in the Building Configurator](Building-Configurator.md) · [Back to T1 assembly](Space-driven-Building-System.md)
