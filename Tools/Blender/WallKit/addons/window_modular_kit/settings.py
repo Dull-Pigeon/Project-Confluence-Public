@@ -8,7 +8,7 @@ from .core.window_kit import PLAIN_WALL, WINDOW_WALL, Parameters, PlainWallParam
 ROOT = Path(__file__).resolve().parent
 VARIABLES = ("opening_width", "opening_height", "sill_height")
 PRESETS = {tag:json.loads((ROOT/"presets"/f"window_{tag}.json").read_text(encoding="utf-8-sig"))
-           for tag in ("120x140","160x150","160x230")}
+           for tag in ("120x140","160x150","160x230","80x60","90x120","160x150_Sill90")}
 STANDARDS = {key:value for key,value in PRESETS["160x150"].items() if key not in VARIABLES}
 for tag,preset in PRESETS.items():
     if {key:value for key,value in preset.items() if key not in VARIABLES} != STANDARDS:

@@ -1,5 +1,5 @@
 bl_info = {
-    "name":"Wall Kit", "author":"Dull-Pigeon (with AI assistance)", "version":(2,2,1),
+    "name":"Wall Kit", "author":"Dull-Pigeon (with AI assistance)", "version":(2,3,0),
     "blender":(5,2,3), "location":"3D Viewport > Sidebar > Wall Kit",
     "description":"Generate, export and validate plain walls and window assemblies from centimeter inputs",
     "category":"Object",
@@ -29,9 +29,15 @@ class WMK_Settings(bpy.types.PropertyGroup):
     wall_width_cm: FloatProperty(name="Width (cm)",default=200,precision=2,step=100,soft_min=0)
     wall_height_cm: FloatProperty(name="Height (cm)",default=320,precision=2,step=100,soft_min=0)
     wall_thickness_cm: FloatProperty(name="Thickness (cm)",default=20,precision=2,step=100,soft_min=0)
-    preset: EnumProperty(name="Preset",items=[("120x140","120 x 140","Confirmed preset"),
-                         ("160x150","160 x 150","Confirmed preset"),("160x230","160 x 230","Confirmed preset"),
-                         ("CUSTOM","Custom","Enter opening dimensions in cm")],default="160x150",update=apply_preset)
+    # Blender stores enum numbers in saved scenes. Keep the four original values.
+    preset: EnumProperty(name="Preset",items=[
+        ("120x140","120 x 140 | Sill 90","Standard window",0),
+        ("160x150","160 x 150 | Sill 80","Standard window",1),
+        ("160x230","160 x 230 | Sill 0","Floor opening",2),
+        ("80x60","B01 L1 | 80 x 60 | Sill 170","Bathroom high window",4),
+        ("90x120","B01 L2 | 90 x 120 | Sill 100","Main bedroom desk window",5),
+        ("160x150_Sill90","B01 R1 | 160 x 150 | Sill 90","Dining room window",6),
+        ("CUSTOM","Custom","Enter opening dimensions in cm",3)],default="160x150",update=apply_preset)
     opening_width_cm: FloatProperty(name="Opening Width (cm)",default=PRESETS["160x150"]["opening_width"]*100,precision=2,step=100,soft_min=0)
     opening_height_cm: FloatProperty(name="Opening Height (cm)",default=PRESETS["160x150"]["opening_height"]*100,precision=2,step=100,soft_min=0)
     sill_height_cm: FloatProperty(name="Sill Height (cm)",default=PRESETS["160x150"]["sill_height"]*100,precision=2,step=100,soft_min=0)

@@ -13,10 +13,10 @@ from mathutils import Matrix, Vector
 WINDOW_WALL = "WINDOW_WALL"
 PLAIN_WALL = "PLAIN_WALL"
 REVISION = "02"
-BLEND_FILENAME = f"Wall_Kit_160x150_R{REVISION}.blend"
+BLEND_FILENAME = f"Wall_Kit_160x150_Sill_80_R{REVISION}.blend"
 PIVOT_CONVENTION = "BOTTOM_EXTERIOR_START_CORNER"
-NAMES = ("SM_Wall_Window_160x150", "SM_Window_Frame_160x150",
-         "SM_Window_Glass_160x150")
+NAMES = ("SM_Wall_Window_160x150_Sill_80", "SM_Window_Frame_160x150_Sill_80",
+         "SM_Window_Glass_160x150_Sill_80")
 FBX_SETTINGS = dict(use_selection=True, object_types={"MESH"}, global_scale=1.0,
                     apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
                     axis_forward="-Y", axis_up="Z", use_space_transform=True,
@@ -34,10 +34,7 @@ def asset_tag(p):
     if p.generation_mode == PLAIN_WALL:
         return "x".join(cm(value) for value in (p.wall_width,p.wall_height,p.wall_depth))
     tag = f"{cm(p.opening_width)}x{cm(p.opening_height)}"
-    approved = ((1.2,1.4,.9),(1.6,1.5,.8),(1.6,2.3,0))
-    if not any(all(abs(a-b)<1e-7 for a,b in zip((p.opening_width,p.opening_height,p.sill_height),spec)) for spec in approved):
-        tag += f"_Sill_{cm(p.sill_height)}"
-    return tag
+    return f"{tag}_Sill_{cm(p.sill_height)}"
 
 
 def asset_names(p):
@@ -54,12 +51,12 @@ def blend_filename(p):
 
 
 def require_authorized_production(p):
-    """Only the two newly authorized specifications; approved 160x150 stays untouched."""
+    """Restrict the standalone CLI to approved builds and protect the original 160x150."""
     p.validate()
     specification = (p.opening_width,p.opening_height,p.sill_height)
     if not any(all(abs(a-b)<1e-9 for a,b in zip(specification,approved))
-               for approved in ((1.6,2.3,0.0),(1.2,1.4,0.9))):
-        raise ValueError("Production is limited to approved 160x230/120x140 parameters; 160x150 is protected")
+               for approved in ((1.6,2.3,0.0),(1.2,1.4,0.9),(.8,.6,1.7),(.9,1.2,1.),(1.6,1.5,.9))):
+        raise ValueError("Unsupported CLI dimensions or protected original 160x150 with 80 cm sill")
     confirmed = dict(wall_width=2.0,wall_depth=.2,wall_height=3.2,
                      frame_visible_width=.08,frame_depth=.08,frame_center_y=0,
                      bevel_width=.005,bevel_segments=3,smooth_angle_degrees=45,

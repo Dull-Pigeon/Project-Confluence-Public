@@ -44,7 +44,7 @@ def main():
     root = Path(__file__).resolve().parents[1]
     previous = {p:digest(p) for folder in ("output","assets") for p in (root/folder).rglob("*")
                 if p.is_file() and p.suffix.lower() in (".blend",".fbx") and not p.is_relative_to(output)}
-    report = {"status":"FAIL","blender_version":bpy.app.version_string,"checks":[],"runs":[]}
+    report = {"status":"FAIL","bpy_app_version":list(bpy.app.version),"blender_version":bpy.app.version_string,"checks":[],"runs":[]}
     addon = None
     def check(name,details=None):
         report["checks"].append({"name":name,"status":"PASS","details":details})
@@ -67,7 +67,7 @@ def main():
         from window_modular_kit.core.window_kit import PLAIN_WALL, WINDOW_WALL, asset_names, blend_filename, corner_offset
         from window_modular_kit.settings import PRESETS, parameters_from_settings
         addon.jobs.check_runtime()
-        assert addon.bl_info["version"]==(2,2,1)
+        assert addon.bl_info["version"]==(2,3,0)
         assert addon.bl_info["name"]=="Wall Kit"
         app_version = addon.bl_info["version"]
         settings = bpy.context.scene.window_modular_kit
@@ -140,11 +140,32 @@ def main():
         production=run("PRODUCTION")
         production_hashes={p.name:digest(p) for p in production.iterdir()}
         debug=run("DEBUG")
+        from window_modular_kit.core.window_kit import asset_tag
+        variants = {"80x60":(80,60,170), "90x120":(90,120,100), "160x150_Sill90":(160,150,90)}
+        assert set(PRESETS)=={"120x140","160x150","160x230",*variants}
+        enum = settings.bl_rna.properties["preset"].enum_items
+        assert [enum[key].value for key in ("120x140","160x150","160x230","CUSTOM")]==[0,1,2,3]
         other_runs = {}
+        for tag,dimensions in variants.items():
+            settings.preset = tag
+            assert (settings.opening_width_cm,settings.opening_height_cm,settings.sill_height_cm)==dimensions
+            p = parameters_from_settings(settings)
+            output_tag = f"{dimensions[0]}x{dimensions[1]}_Sill_{dimensions[2]}"
+            assert asset_tag(p)==output_tag and blend_filename(p)==f"Wall_Kit_{output_tag}_R02.blend"
+            assert asset_names(p)==tuple(prefix+output_tag for prefix in ("SM_Wall_Window_","SM_Window_Frame_","SM_Window_Glass_"))
+            other_runs[tag] = run("DEBUG")
+        settings.preset="CUSTOM"
+        settings.opening_width_cm,settings.opening_height_cm=160,150
+        for sill in (80,85,90):
+            settings.sill_height_cm=sill
+            assert asset_tag(parameters_from_settings(settings))==f"160x150_Sill_{sill}"
+        custom_window = run("PRODUCTION")
+        assert {f.name for f in custom_window.iterdir()}.isdisjoint(production_hashes)
+        check("preset_ids_and_custom_sill_suffixes")
         for preset in ("160x230","120x140"):
             settings.preset = preset
             other_runs[preset] = run("PRODUCTION")
-        assert len(set(other_runs.values()) | {production,debug})==4
+        assert len(set(other_runs.values()) | {production,debug,custom_window})==len(PRESETS)+2
         assert production_hashes=={p.name:digest(p) for p in production.iterdir()}
         check("all_presets_and_repeated_spec_use_new_numbers_without_overwrite")
         # A real worker failure: corrupt a fixed standard in this new test request before launch.
@@ -220,11 +241,12 @@ def main():
                     for name in ("SOURCE","EXPORT") for obj in bpy.data.collections[name].objects}
 
         runs = {"160x150":(production,debug), **{tag:(directory,) for tag,directory in other_runs.items()}}
+        runs["160x150_Sill90"] += (custom_window,)
         for tag,directories in runs.items():
             p = Parameters(**PRESETS[tag])
             offset = corner_offset(p)
             baseline = None
-            if args.baselines:
+            if args.baselines and tag not in variants:
                 matches = [path for path in args.baselines.glob(f"*_window_{tag}_r01/Window_Modular_Kit_{tag}_R01.blend")]
                 matches.extend(args.baselines.glob(f"{tag}/Window_Modular_Kit_{tag}_R01.blend"))
                 assert len(matches)==1,matches
@@ -237,6 +259,11 @@ def main():
                 if old_wall_name in baseline["EXPORT"]:
                     baseline["EXPORT"][wall_name] = baseline["EXPORT"].pop(old_wall_name)
                     slots[wall_name] = slots.pop(old_wall_name)
+                for new in asset_names(p):
+                    old = new.split("_Sill_")[0]
+                    if old in baseline["EXPORT"]:
+                        baseline["EXPORT"][new] = baseline["EXPORT"].pop(old)
+                        slots[new] = slots.pop(old)
                 for group in baseline.values():
                     for obj in group.values() if isinstance(group,dict) else group:
                         for vertex in obj["vertices"]:
@@ -287,7 +314,7 @@ def main():
             return [wall.matrix_world @ vertex.co for vertex in wall.data.vertices]
         plain_wall = import_wall(standard_plain,asset_names(plain_params)[0])
         for tag,directory in (("160x150",production),("160x230",other_runs["160x230"])):
-            window = import_wall(directory,"SM_Wall_Window_"+tag)
+            window = import_wall(directory,asset_names(Parameters(**PRESETS[tag]))[0])
             for left,right in ((plain_wall,window),(window,plain_wall)):
                 step = Vector((plain_params.wall_width,0,0))
                 left_edge = left

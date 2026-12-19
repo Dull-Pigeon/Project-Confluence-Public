@@ -649,7 +649,7 @@ def main():
             report["unverified"].append({"item":"Historical asset preservation (no baseline record supplied)","status":"UNVERIFIED"})
         if opts.reference_measurements:
             check("safety/handmade_120x140_reference_FBX_hashes_unchanged",lambda:preserve_handmade_reference(opts.reference_measurements))
-            if not plain and asset_tag(p)=="120x140":
+            if not plain and asset_tag(p)=="120x140_Sill_90":
                 check("120x140/measured_handmade_reference_parameters_match",lambda:measured_120x140_parameter_match(opts.reference_measurements,p))
                 report["unverified"].append({"item":"Original handmade glass dimensions (reference absent); new glass uses explicitly user-approved parameters","status":"UNVERIFIED"})
         if not plain:

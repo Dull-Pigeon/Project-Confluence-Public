@@ -1,10 +1,18 @@
 # Wall Kit
 
-Wall Kit **2.2.1** generates plain walls and window-wall, frame and glass assemblies for [Project Confluence](../../../README.md). Both modes use the R02 bottom corner pivot. Blender **5.2.3 LTS** is the maintained production and regression baseline. Other builds are outside the regression matrix. The add-on uses the Python standard library and Blender API.
+Wall Kit **2.3.0** generates plain walls and window-wall, frame and glass assemblies for [Project Confluence](../../../README.md). Both modes use the R02 bottom corner pivot. Blender **5.2.3 LTS** is the maintained production and regression baseline. Other builds are outside the regression matrix. The add-on uses the Python standard library and Blender API.
 
-## Installation lifecycle
+[Download Wall Kit 2.3.0 ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.3.0/wall_kit_v2_3_0.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.3.0) · [Previous releases](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases)
 
-Download the installer and open **Preferences → Add-ons → Install from Disk** in Blender. Select the ZIP, enable **Wall Kit** and save preferences if automatic preference saving is disabled. In the 3D Viewport, press **N** and select the **Wall Kit** tab. [Download Wall Kit 2.2.1 ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.2.1/wall_kit_v2_2_1.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.2.1)
+## What changed in 2.3.0
+
+- Three Building 01 presets add a high bathroom window, a bedroom window and a second sill height for the 160 × 150 cm opening.
+- New window assembly filenames include the sill height in centimetres. If a pipeline expects the old filenames, update its import paths before replacing files. Plain Wall names and the R02 pivot are unchanged.
+- Output directory and window dimension errors now appear in English only.
+
+## Install or update
+
+Download the add-on ZIP above and leave it compressed. In Blender, open **Preferences → Add-ons → Install from Disk** and select the ZIP. Enable **Wall Kit** and save preferences. In the 3D Viewport, press **N** and open the **Wall Kit** tab.
 
 To update, finish active jobs, disable the previous version, save preferences and restart Blender. Install the new ZIP with Overwrite enabled, then enable Wall Kit and save preferences. To uninstall, finish active jobs, disable the Add-on, select Remove in its Preferences entry and save preferences. Uninstalling does not delete generated assets.
 
@@ -21,6 +29,11 @@ Select an output root and output mode, then click **Generate & Export**. The pan
 | 120 x 140 | 120 / 140 cm | 90 cm |
 | 160 x 150 | 160 / 150 cm | 80 cm |
 | 160 x 230 | 160 / 230 cm | 0 cm |
+| B01 L1 bathroom | 80 / 60 cm | 170 cm |
+| B01 L2 bedroom | 90 / 120 cm | 100 cm |
+| B01 R1 dining | 160 / 150 cm | 90 cm |
+
+All new R02 window exports include the sill height in centimetres, even at floor level. The three Building 01 output tags are `80x60_Sill_170`, `90x120_Sill_100` and `160x150_Sill_90`. The original 160 × 150 preset produces `160x150_Sill_80` and the 160 × 230 opening produces `160x230_Sill_0`. Custom openings follow the same naming rule. Preset IDs and saved scene settings stay compatible. Existing files keep their names. Use the wall, frame and glass from the same run with one shared transform. L1 uses the existing glass slot.
 
 Presets read the included confirmed JSON files. Custom permits opening width, opening height and sill height changes only. The default output root `//WallKit_CornerPivot/` is relative to the saved blend. Use a dedicated Corner Pivot output root for existing scenes that have a saved output path. An unsaved scene requires an absolute output directory.
 
@@ -29,11 +42,11 @@ Presets read the included confirmed JSON files. Custom permits opening width, op
 **Production is the default.** Generation and validation run in a separate background process using the same Blender executable. On success, the controller checks the asset hashes and removes recognized diagnostics from the new run. A successful Window Wall run contains these four files.
 
 ```text
-0001_window_160x150_r02/
-  SM_Wall_Window_160x150.fbx
-  SM_Window_Frame_160x150.fbx
-  SM_Window_Glass_160x150.fbx
-  Wall_Kit_160x150_R02.blend
+0001_window_160x150_Sill_80_r02/
+  SM_Wall_Window_160x150_Sill_80.fbx
+  SM_Window_Frame_160x150_Sill_80.fbx
+  SM_Window_Glass_160x150_Sill_80.fbx
+  Wall_Kit_160x150_Sill_80_R02.blend
 ```
 
 A standard Plain Wall run contains `SM_Wall_Plain_200x320x20.fbx` and `Plain_Wall_200x320x20_R02.blend`. The dimension token is width × height × thickness in centimeters. Decimal points use `p`, as in `SM_Wall_Plain_250p5x280x16p25.fbx`.
@@ -79,11 +92,11 @@ Run the regression in the Blender 5.2.3 LTS release build.
 "<Blender executable>" --background --factory-startup --python-exit-code 1 --python tests/regression.py -- --output "<new test directory>" --baselines "<folder containing the approved R01 builds, grouped by size>"
 ```
 
-`--baselines` is optional. With the approved R01 blends, the test applies the pivot delta and compares topology, UVs, normals, transforms, modifiers and material slots. The regression also checks the assembly under a common transform and 200 cm joins using the reimported FBXs.
+`--baselines` is optional. For the three original presets with approved R01 blends, the test applies the pivot delta and compares topology, UVs, normals, transforms, modifiers and material slots. The regression also checks the assembly under a common transform and 200 cm joins using the reimported FBXs.
 
 For isolated ZIP-install testing, add `--package <ZIP>` and set `BLENDER_USER_SCRIPTS` to an existing `user_scripts` directory beside the new test directory before launching Blender. This does not replace the user's installed version. `tests/installation.py` supports an explicit installation followed by a separate-process persistence check; it changes preferences only with `--install`.
 
-The Wall Kit 2.2.1 ZIP passed 19 regression checks in Blender 5.2.3 LTS, plus an install and a fresh-process persistence check. The 120 × 140, 160 × 150 and 160 × 230 Window Wall presets passed 52 asset checks each. Plain Walls at 200 × 20 × 320 cm, 200 × 10 × 320 cm and 250.5 × 16.25 × 280 cm passed 17 asset checks each. Plain Wall sizes here use width × thickness × height.
+The Wall Kit 2.3.0 installer passed 27 regression checks in Blender 5.2.3 LTS, plus an install and a fresh-process persistence check. All six Window Wall presets and a Custom R1 run passed 52 asset checks each. Plain Walls at 200 × 20 × 320 cm, 200 × 10 × 320 cm and 250.5 × 16.25 × 280 cm passed 17 asset checks each. Plain Wall sizes here use width × thickness × height.
 
 Length tolerance is 1e-5 m, transforms 1e-6, normals 2e-4 and UV recomputation 1e-6. Automatic PASS does not certify visual appearance or UE5 integration.
 
