@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Regression for R02 corner pivots, assembly and output modes."""
 import argparse
 import hashlib

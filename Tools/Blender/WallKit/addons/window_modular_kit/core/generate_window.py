@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Create exactly one sample and three FBXs, always in a fresh numbered directory."""
 import argparse
 from dataclasses import asdict

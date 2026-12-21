@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Confirmed project presets are the single source of fixed standards."""
 from dataclasses import asdict
 import json

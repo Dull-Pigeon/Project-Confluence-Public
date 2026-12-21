@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Independent on-disk .blend + FBX validation in a fresh Blender process.
 
 Never saves over the .blend or FBXs. Each invocation reserves a new report directory.

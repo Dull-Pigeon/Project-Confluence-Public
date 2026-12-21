@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Install explicitly or inspect persistent installation in a fresh Blender process."""
 import argparse
 import importlib

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Small background-process bridge: never runs the destructive builder in the GUI scene."""
 from dataclasses import asdict
 import hashlib

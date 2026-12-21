@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """A/B test the same standard R01 frame with and without Weighted Normal.
 
 Diagnostic FBXs are isolated here; no .blend or alternative official asset is saved.

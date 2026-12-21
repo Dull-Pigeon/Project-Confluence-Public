@@ -1,10 +1,16 @@
-# Railing mesh generator
+# Railing Mesh Generator
 
 [build_railing.py](build_railing.py) builds four reusable railing parts from primitives in Blender **5.2.3 LTS**. The script takes no input meshes or textures. It runs in a fresh background process using only Blender's bundled Python modules and the standard library. The [T1 assembly system](../../../Documentation/Space-driven-Building-System.md) handles placement and spacing in Unreal.
 
+[Download Railing Mesh Generator 1.0.0 GPL ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/railing-mesh-generator-v1.0.0/railing_mesh_generator_gpl.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/railing-mesh-generator-v1.0.0)
+
+## License
+
+Copyright © 2026 Dull-Pigeon. [build_railing.py](build_railing.py) is available under the [GNU General Public License, version 3 or later](COPYING) (`GPL-3.0-or-later`). Include `COPYING` when redistributing the script. The Unreal Engine assembly system is separate from this mesh generator.
+
 ## Run
 
-From this directory, with Blender on your PATH, choose a **new** output directory outside the source tree.
+Extract the ZIP and open a terminal in the extracted `Railings` directory. If using the repository, open the directory containing this README. With Blender on your PATH, choose a **new** output directory outside the source tree.
 
 ```sh
 blender --background --factory-startup --python-exit-code 1 --python build_railing.py -- "~/confluence-railing-01"

@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Interactive smoke setup: click Generate & Export in the installed Add-on panel."""
 import argparse
 import json

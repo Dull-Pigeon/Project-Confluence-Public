@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Window and plain wall construction for Blender 5.2.3 LTS. Geometry is in meters.
 
 No file writes on import. Scene operations affect only the launched Blender process.

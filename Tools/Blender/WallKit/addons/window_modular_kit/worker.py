@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Dull-Pigeon
+
 """Standalone background Blender orchestration; modeling and validator are project copies."""
 from dataclasses import asdict, replace
 import hashlib

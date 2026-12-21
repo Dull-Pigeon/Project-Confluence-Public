@@ -2,7 +2,13 @@
 
 Wall Kit **2.3.0** generates plain walls and window-wall, frame and glass assemblies for [Project Confluence](../../../README.md). Both modes use the R02 bottom corner pivot. Blender **5.2.3 LTS** is the maintained production and regression baseline. Other builds are outside the regression matrix. The add-on uses the Python standard library and Blender API.
 
-[Download Wall Kit 2.3.0 ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.3.0/wall_kit_v2_3_0.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.3.0) · [Previous releases](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases)
+[Download Wall Kit 2.3.0 GPL ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.3.0/wall_kit_v2_3_0_gpl.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.3.0) · [Previous releases](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases)
+
+## License
+
+Copyright © 2026 Dull-Pigeon. The Wall Kit Python add-on, its six bundled JSON presets, the Python packager and the Python tests in this directory are available under the [GNU General Public License, version 3 or later](addons/window_modular_kit/COPYING) (`GPL-3.0-or-later`). This grant also covers the corresponding source and presets in the original [2.3.0 release](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.3.0).
+
+The recommended ZIP includes the license and copyright notices. It preserves the original 2.3.0 behavior and presets. The [original installer](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.3.0/wall_kit_v2_3_0.zip) remains available for reference. When redistributing the add-on, retain the notices and include the full license. The current packager checks the complete [GNU GPL v3 text](https://www.gnu.org/licenses/gpl-3.0.txt) before creating the ZIP and includes it at `window_modular_kit/COPYING`.
 
 ## What changed in 2.3.0
 
