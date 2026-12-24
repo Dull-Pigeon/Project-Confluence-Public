@@ -6,7 +6,7 @@ The project author designed the [Spatial Unit system](Space-driven-Building-Syst
 
 ![Floor 03 in Split view with the second balcony on facade A selected in plan and highlighted blue in the six-storey preview](../Media/BuildingSystemT1/floor-03-split.png)
 
-*The current Blue Shift interface in offline mode. The selected balcony is 4 m wide with a 1.5 m recess. Its floor and ceiling both finish at the facade line.*
+*The current [Blue Shift](https://github.com/Dull-Pigeon/Blue-Shift) interface in offline mode. The selected balcony is 4 m wide with a 1.5 m recess. Its floor and ceiling both finish at the facade line.*
 
 ## Edit a frontage in place
 
