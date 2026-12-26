@@ -1,6 +1,12 @@
 # Project Confluence
 
-Project Confluence is an Unreal Engine 5.9 environment project about a dense coastal city reshaped by long-term sea-level rise. Its technical work focuses on modular architecture, asset automation, and environment technical art.
+**In development** · Unreal Engine 5.9 · Environment art and technical art
+
+Project Confluence follows a hot, humid coastal city as rising seas push development up steep hillsides. Streets meet buildings at different heights. How could a block of flats adapt when a new pedestrian route brings customers to its second floor?
+
+[**Building System T1 Showcase**](https://youtu.be/baJkT14LD4M) · [**Project Case Study**](https://dull-pigeon.github.io/Technical-Art-Portfolio/projects/confluence/) · [**Development Note**](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-five-columns-three-shops-one-arcade/)
+
+The 1 min 40 sec film follows a single edit through a six-storey building. The case study connects that workflow to the district. *Five Columns, Three Shops, One Arcade* explores how a covered walk can run past three shopfronts on a 24 m street frontage.
 
 [World and Design](Documentation/World-and-Design.md) explains how the city's geography, urban structure, and architectural language shape the technical work.
 
@@ -8,19 +14,21 @@ Project Confluence is an Unreal Engine 5.9 environment project about a dense coa
 
 | System | Documentation and implementation |
 | --- | --- |
-| **Building System T1 · In development** plans four connected facades and stacks storeys with independent footprints and offsets. | [Space-driven Building Assembly](Documentation/Space-driven-Building-System.md) · [Adaptive railing layout](Documentation/Railing-Generator.md) |
+| **Building System T1 · In development** assembles four connected facades and stacks storeys with independent footprints and offsets. The current demonstration and validation cover a six-storey building. | [Space-driven Building Assembly](Documentation/Space-driven-Building-System.md) · [Adaptive railing layout](Documentation/Railing-Generator.md) |
 | **Building Configurator** edits a local floor plan, previews the building in 3D and applies a reviewed draft to one selected Unreal instance. | [Visual editing workflow](Documentation/Building-Configurator.md) |
 | **Building System T0 · Archived** assembles four authored facades, corner columns and a roof slab into a rectangular shell. | [Facade-driven prototype](Documentation/Modular-Building-System.md) |
-| **Wall Kit 2.3.0** generates solid walls and six window presets with matching frames, glass and an R02 corner pivot. Blender 5.2.3 LTS is the maintained baseline. | [Tool documentation](Tools/Blender/WallKit/README.md) · [Download 2.3.0 GPL ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.3.0/wall_kit_v2_3_0_gpl.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.3.0) · [Add-on source](Tools/Blender/WallKit/addons/window_modular_kit/) · [Packager](Tools/Blender/WallKit/scripts/) · [Tests](Tools/Blender/WallKit/tests/) |
+| **Wall Kit 2.3.0** generates solid walls and six window presets with matching frames, glass and an R02 corner pivot. A custom set was also verified in Unreal after import and registration. Blender 5.2.3 LTS is the maintained baseline. | [Tool documentation](Tools/Blender/WallKit/README.md) · [Download 2.3.0 GPL ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/wall-kit-v2.3.0/wall_kit_v2_3_0_gpl.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/wall-kit-v2.3.0) · [Add-on source](Tools/Blender/WallKit/addons/window_modular_kit/) · [Packager](Tools/Blender/WallKit/scripts/) · [Tests](Tools/Blender/WallKit/tests/) |
 | **Railing Mesh Generator 1.0.0** generates four reusable meshes for posts, pickets, handrails and bottom rails. | [Usage and dimensions](Tools/Blender/Railings/README.md) · [Download 1.0.0 GPL ZIP](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/download/railing-mesh-generator-v1.0.0/railing_mesh_generator_gpl.zip) · [Release notes](https://github.com/Dull-Pigeon/Project-Confluence-Public/releases/tag/railing-mesh-generator-v1.0.0) · [Python script](Tools/Blender/Railings/build_railing.py) |
 
 ## One balcony, two views
 
 ![The T1 configurator highlights the same balcony in plan and on the third floor of a six-storey preview](Media/BuildingSystemT1/floor-03-split.png)
 
-[Follow the edit from plan to Unreal](Documentation/Building-Configurator.md#remove-a-balcony-without-shifting-its-neighbours) to see how clearing two bays leaves the rest of the facade aligned.
+In the [showcase edit](Documentation/Building-Configurator.md#move-the-rear-wall-on-floor-03), two window bays become one 4 m balcony. Increasing the inset from 60 to 150 cm moves the rear wall 90 cm inward while the outer edge stays put.
 
-The project author designed the Spatial Unit system with visual editing in mind from the start. The author set the requirements, defined how edits should behave, directed the visual design and tested and approved the tools. AI implemented the Blueprints, plugins and editor tools, ran automated checks and assisted with documentation.
+An earlier study tested removal. [Follow the edit from plan to Unreal](Documentation/Building-Configurator.md#remove-a-balcony-without-shifting-its-neighbours) to see how clearing two bays leaves the rest of the facade aligned.
+
+The author sets the creative direction, designs the architecture and makes the technical and visual decisions. That work included defining the Spatial Unit model and editing requirements, testing the tools, specifying corrections and approving the results. ChatGPT assisted with design discussion and planning. Codex implemented much of the Blueprint and tool logic and contributed to asset production, automation, verification, documentation and the film.
 
 ## Licensing
 

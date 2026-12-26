@@ -49,9 +49,9 @@ The three categories describe how buildings relate to the city's existing fabric
 
 ### First Retrofit Building Study
 
-The first building study is a six-storey mixed-use building on the 50 m terrace beside the proposed V2 complex. Its nominal envelope is 24 × 12 × 19.2 m. The design starts with a conventional hillside building with shops at street level and housing above. This original condition establishes the building's use, massing, structure, openings, and relationship to the street.
+The first building study is a six-storey mixed-use building on the 50 m terrace beside the proposed V2 complex. The early massing study used a nominal envelope of 24 × 12 × 19.2 m. The [T1 demonstration](Space-driven-Building-System.md#one-frontage-three-ways-to-measure-it) keeps the 24 m frontage and uses a 3.4 m floor-to-floor interval. The design starts with a conventional hillside building with shops at street level and housing above. This original condition establishes the building's use, massing, structure, openings, and relationship to the street.
 
-In the retrofit proposal, V2 changes pedestrian circulation. An elevated connection gives the second floor a commercial role. The adapted program provides two commercial floors and four residential floors while retaining the primary inherited structure. Covered pedestrian arcades and alternating recessed and projecting balconies are under study. Their layout and how they meet the original structure remain open. The aim is for the building's plan, structure, joints, and materials to show what was retained and what changed.
+In the retrofit proposal, V2 changes pedestrian circulation. An elevated connection gives the second floor a commercial role. The adapted program provides two commercial floors and four residential floors while retaining the primary inherited structure. The six-storey demonstration tests a continuous arcade and recessed balconies. The shop layouts, elevated approach and connections to the original structure remain open design questions. The aim is for the building's plan, structure, joints, and materials to show what was retained and what changed.
 
 ## Design Philosophy
 
@@ -59,11 +59,12 @@ In the retrofit proposal, V2 changes pedestrian circulation. An elevated connect
 
 ## Technical Strategy
 
-**World → System → Implementation.** Architectural requirements start with the setting and the needs of its inhabitants. Repeated requirements can inform reusable systems. Their implementation gives the author control over the choices that vary by building or site. The accepted Building System T0 provides the starting point for architectural visual development. Further modules and system capabilities should address needs identified in the building studies.
+**World → System → Implementation.** Architectural requirements start with the setting and the needs of its inhabitants. Repeated requirements can inform reusable systems. Their implementation gives the author control over the choices that vary by building or site. The archived T0 prototype established the facade grid. T1 uses the plan to distinguish a private balcony from a public arcade.
 
 | Design need | Technical response | Status |
 | --- | --- | --- |
 | Vary building proportions and openings within a shared bay standard. | The [Modular Building System T0](Modular-Building-System.md) assembles four facades, corners, and a roof. Designers control dimensions and author each facade layout per placed instance. | T0 accepted in UE5 on November 28, 2026. |
+| Keep the covered walk open as shopfronts change. | [Building System T1](Space-driven-Building-System.md) separates column spacing from wall spans. The [Building Configurator](Building-Configurator.md) edits the plan and applies it to one Unreal instance. | Demonstrated in UE 5.9. Development continues. |
 | Produce compatible facade parts for several opening sizes. | Wall Kit generates matching wall, frame, and glass meshes with consistent dimensions, pivots, and exports. [Tool documentation](../Tools/Blender/WallKit/README.md) | Implemented asset-authoring tool. |
 | Make the retrofit legible at street level and along elevated routes. | Develop the first building from its original structure and the proposed changes to its use and access. | Current architectural study. |
 | Show what exposure and maintenance leave on a building. | A height-based wetness mask tests surface response at an adjustable waterline. The retrofit study will inform reusable materials for dampness, repainting, and differences between the existing fabric and later additions, followed by lighting and atmosphere studies. | Waterline material prototype. Building materials, lighting, and atmosphere are planned work. |

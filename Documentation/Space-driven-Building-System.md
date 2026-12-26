@@ -1,18 +1,40 @@
 # Space-driven Building Assembly
 
-Building System T1 is the active architectural assembly system in Project Confluence. In Unreal Engine 5.9 it plans a rectangular perimeter and stacks independently configured floors. The completed facade-driven T0 prototype assembled a rectangular shell from four independently authored facade grids. It remains documented as an archived implementation. [Modular Building System T0](Modular-Building-System.md)
+On the hillside streets of Project Confluence, shelter serves two purposes. A resident wants shade and privacy outside a flat. A pedestrian wants to pass three shop doors in heavy rain without stepping out from under the building. Both spaces start with a wall set back from the street. A partition that works upstairs would block the walk below.
 
-In the [Building 01 design study](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-designing-architecture-to-adapt/), a balcony can extend toward the street even when its rear wall sits inside the facade line. A facade grid describes where the bays go. To place a railing or close a recess, the system also needs the floor edge, the depth behind the wall and the extent of the ceiling above. T1 groups those decisions within a spatial unit.
+[Building 01](World-and-Design.md#first-retrofit-building-study) tests those choices on the 50 m terrace. The [archived T0 prototype](Modular-Building-System.md) described a building with four facade grids. Building System T1 gives each stretch of frontage a use, a span and a depth. Unreal Engine 5.9 assembles the walls, slabs and exposed edges from those choices.
 
 ![Six-storey Unreal assembly study with four residential balconies on each street-facing upper floor](../Media/BuildingSystemT1/six-storey-study.webp)
 
 *Unreal Engine study for Building 01. A 24 m frontage fits four groups of a 2 m window bay and a 4 m balcony. Reversing the last pair lets a window turn the corner and puts two balconies side by side.*
 
-The author anticipated a visual editor when defining these units. Spans turn a list of entries into measurable intervals along a facade. The [Building Configurator](Building-Configurator.md) uses that fact to keep neighbouring units fixed during an edit.
+The author designed the units for visual editing. The [Building Configurator](Building-Configurator.md) maps each entry to an interval on the plan so the artist can change it without shifting its neighbours.
+
+## One frontage, three ways to measure it
+
+The author chose a **2 m bay** as the basic editing interval. A **Spatial Unit (SU)** groups one or more adjacent bays under one set of rules. Two 2 m window walls can become a single balcony with Span 2. Its side walls belong at the ends of the 4 m run. That leaves the middle open and the next unit at its original position.
+
+Building 01 (B01) uses three overlapping layouts on facade A. All measurements start at its left edge.
+
+| Layout | Division of the 24 m frontage | What it controls |
+| --- | --- | --- |
+| Editing grid | Twelve 2 m bays | Where a unit starts and how much frontage it occupies. |
+| Column array | Four nominal 6 m spans, five 40 × 40 cm columns | The rhythm of the covered walk. |
+| Proposed shops | Widths of 6, 12 and 6 m, with boundaries at 0, 6, 18 and 24 m | The middle shop can keep a continuous display across two nominal spans. |
+
+The outside faces of the end columns sit flush with the building ends. Their centres are 23.60 m apart, so the actual centre spacing is **23.60 ÷ 4 = 5.90 m**. The five centres lie at **0.20, 6.10, 12.00, 17.90 and 23.80 m**. Adjacent posts leave 5.50 m clear. A doorway can move relative to a post because the floor stores the column array separately from the Arcade units.
+
+The four-storey test used five Arcade entries. The [six-storey showcase](https://youtu.be/baJkT14LD4M) uses seven across the same twelve bays. Both keep the same column spacing. [Five Columns, Three Shops, One Arcade](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-five-columns-three-shops-one-arcade/) (26 December 2026) compares the plans and the street section.
+
+### A continuous walk under the upper floor
+
+The ground floor is 10 m deep and the floor above is 12 m deep. Aligning their rear edges puts 2 m of the upper floor over the street. Recessing the shop wall another metre gives 3 m of cover, with 2.60 m clear between the inner face of a column and the shop wall.
+
+Adjacent Arcade units with equal insets share an open edge. Where the depth changes, a short return closes only the step between the two rear walls. A balcony instead closes its sides and places a railing along the exposed floor edge. The [earlier design study](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-designing-architecture-to-adapt/) explores how a balcony can also project beyond the facade.
 
 ## Spatial units and generators
 
-`BP_FloorAssembly` owns five sibling generators. Its Construction Script resolves their references and calls `RebuildLayout`. A standalone floor builds its own perimeter. When the parent implements `BPI_FloorAssembly`, the floor hands itself to the parent through `AssembleStoreys`. The building can then reuse one assembler for every storey.
+`BP_FloorAssembly` coordinates six generators and places the independent column arrays. Its Construction Script resolves their references and calls `RebuildLayout`. A standalone floor builds its own perimeter. When the parent implements `BPI_FloorAssembly`, the floor hands itself to the parent through `AssembleStoreys`. The building can then reuse one assembler for every storey.
 
 ```mermaid
 flowchart TD
@@ -28,6 +50,12 @@ flowchart TD
     Unit --> Slab["Slab"]
     Unit --> Balcony["Balcony"]
     Unit --> Corner["Corner"]
+    Unit --> Arcade["Arcade"]
+    Arcade --> Wall
+    Arcade --> Slab
+    Floor --> Columns["Column arrays"]
+    Floor --> Core["Close floor core"]
+    Core --> Slab
     Unit --> Gap["Empty span"]
     Corner --> Wall
     Corner --> Slab
@@ -38,13 +66,14 @@ flowchart TD
 
 `BuildFloor` checks dimensions, plans all four runs and checks opposing facades before placing geometry. `BuildSpatialRow` starts at the offset reserved by the previous corner. Each unit advances the cursor by `Span × UnitWidth` in its facade's local frame. An Empty unit reserves its width without emitting geometry. Invalid spans block assembly of that floor.
 
-| Generator | What it adds | Instanced mesh components |
-| --- | --- | ---: |
-| `BP_WallGenerator` | `AddWall` repeats a solid or window bay every `ModuleWidth`. `AddWindowModule` places wall, frame and glass at the same transform. Regular walls and balcony rear walls share this actor. | 7 |
-| `BP_BalconyGenerator` | `AddBalcony` places the rear wall through the Wall Generator, builds side walls and passes slab and railing requests to its peers. | 1 |
-| `BP_CornerGenerator` | `AddCorner` fits the end wall and return. It uses the shared wall components for openings and calls the Slab Generator for the corner footprint. | 0 |
-| `BP_SlabGenerator` | `AddSlab` scales a single 200 × 200 × 10 cm mesh to each requested footprint. | 1 |
-| `BP_RailingGenerator` | `AddRailingSegment` fits a handrail, posts, bottom rails and pickets between two anchors. | 4 |
+| Generator | What it adds |
+| --- | --- |
+| `BP_WallGenerator` | The `AddWall` function repeats a solid or window bay. `AddWindowModule` places the wall, frame and glass at one transform. Registered opening sets can be reused across storeys. |
+| `BP_BalconyGenerator` | Places the recessed wall and side walls, then requests slabs and railing segments. |
+| `BP_ArcadeGenerator` | Places the shop wall and resolves changes of inset between neighbours while keeping the walk open. |
+| `BP_CornerGenerator` | Fits the end wall and return, including openings and the corner slab footprint. |
+| `BP_SlabGenerator` | Scales a 200 × 200 × 10 cm mesh to each requested footprint. |
+| `BP_RailingGenerator` | Fits a handrail, posts, bottom rails and pickets between two anchors. |
 
 Each instanced static mesh component groups placements of one mesh across all storeys. When the last balcony becomes an empty span, an empty instance array is a valid result. Unreal's editor can otherwise restore cached instances after construction. The **Confluence Generated Instances** plugin protects intentional clears made by the parent while allowing existing instances to survive a generator-only recompile.
 
@@ -57,9 +86,10 @@ A common strip depth keeps adjacent slabs aligned along each facade. A designer 
 | Floor Assembly | `UnitWidth` | 200 | Fixed bay width, matched to the Wall Generator. |
 | Floor Assembly | `UnitDepth` | 200 | Depth of the perimeter strip, shared by the four sides of this floor. |
 | Floor Assembly | `WallHeight`, `FloorHeight` | 320, 340 | Design standards. The current meshes and slab offsets assume these heights. |
-| `ST_SpatialUnit` | `Unit Type` | `Wall` | `E_SpatialUnitType` selects `Wall`, `Balcony`, `Corner` or `Empty`. |
+| `ST_SpatialUnit` | `Unit Type` | `Wall` | `E_SpatialUnitType` selects `Wall`, `Balcony`, `Arcade`, `Corner` or `Empty`. |
 | `ST_SpatialUnit` | `Span` | 1 | Integer number of bays. |
-| `ST_SpatialUnit` | `Wall Type` | `Window_160x150` | `E_WallType` also offers `Window_160x230` and `SolidWall`. Applies to regular and recessed walls. |
+| `ST_SpatialUnit` | `Wall Type` | `Window_160x150` | `E_WallType` also offers `Window_160x230` and `SolidWall`. Additional sill-specific presets and [registered openings](Building-Configurator.md#choose-a-window-outside-the-presets) extend these choices. |
+| `ST_SpatialUnit` | `Arcade Inset` | 100 | Distance inward to the shop wall. Adjacent units can have different insets. |
 | `ST_SpatialUnit` | `Balcony Settings` | Defaults below | Nested `ST_BalconySettings`, used only for a balcony. |
 | `ST_BalconySettings` | `Inset` | 150 | Distance inward to the exterior face of the rear wall. |
 | `ST_BalconySettings` | `Floor Extension` | 50 | Outward projection of the lower slab. Determines the railing layout. |
@@ -86,9 +116,11 @@ Filling a 6 × 4 m corner with one rectangle would cover 24 m² on each slab pla
 | --- | --- |
 | ![Top-down Unreal view showing corner rectangles intruding into the centre](../Media/BuildingSystemT1/corner-rectangles.webp) | ![Unreal view with a continuous inner edge and open centre](../Media/BuildingSystemT1/corner-returns.webp) |
 
+The comparison isolates the perimeter pieces. Once the inner edges enclose a rectangular core, the floor assembler fills the centre with a floor slab and a ceiling slab. At street level the lower slab stops at the shop wall, leaving 10 cm for future paving. On upper storeys the lower slab continues across the arcade so the walk has a continuous floor.
+
 ## Stacking independent floors
 
-`BP_BuildingAssembly.Floors` is an ordered array of `ST_FloorConfig` values, starting at the bottom. Each value contains floor width, floor depth, unit depth, X and Y offsets and four arrays of spatial units. The default footprint is 2,400 × 1,200 cm with zero offset and a 200 cm perimeter strip.
+`BP_BuildingAssembly.Floors` is an ordered array of `ST_FloorConfig` values, starting at the bottom. Each value contains floor width, floor depth, unit depth, X and Y offsets and four arrays of spatial units, plus any column arrays. The default footprint is 2,400 × 1,200 cm with zero offset and a 200 cm perimeter strip.
 
 1. `StackFloors` clears the shared instances once. `PlaceFloor` converts each floor centre into the starting corner of A using `(Offset X − Width / 2, Offset Y + Depth / 2, BaseZ)`.
 2. `AppendFloor` copies the configuration into the floor assembler. `PrepareFloor` resets the diagnostic for this storey while preserving geometry from previous storeys. A standalone floor clears its own instances before rebuilding.
@@ -134,12 +166,12 @@ Each graph has native Unreal node text plus structured JSON for nodes, pins and 
 | --- | --- |
 | UE 5.8.4 prototype | Earlier checks covered variable spans, shared rear walls, the 340 cm envelope and placement with a rotated and scaled unit transform. |
 | UE 5.9.0 migration | The district map passed Map Check without errors or warnings. Mixed rows matched the earlier engine's instance transforms after a full rebuild. These checks predate the current railing layout. |
-| Single-floor regression | 42 cases compared 3,119 instance transforms, including asymmetric returns, different strip depths and invalid layouts. |
-| Multi-storey checks | Tests covered 1, 2, 6 and 20 storeys, clearing and rebuilding, floor reordering, different footprints, local offsets, rotated placement and a blocked middle floor. Six copies of the standard test floor produced 1,890 instances. The street study above uses a different plan. |
-| Author review | The author reviewed the single-floor assembly and performed basic hands-on checks of multi-storey assembly. These samples do not cover every parameter combination. |
+| Floor assembly | Checks covered asymmetric turns, stepped arcade walls, central slab coverage and independent columns. |
+| Multi-storey assembly | Tests covered clearing and rebuilding, floor reordering, different footprints, local offsets, rotated placement and a blocked middle floor. |
+| Editing and readback | The [showcase edit](Building-Configurator.md#move-the-rear-wall-on-floor-03) replaced two windows with one recessed balcony. A separate check removed a column array while preserving the shopfronts. |
 
 Keep `Inset + 20 ≤ UnitDepth` to fit the rear wall inside the slab. Scaling meshes can stretch surface textures. Adjacent balconies still own their individual railings.
 
-The system currently assumes a 340 cm storey height. It builds a perimeter with an open centre and does not evaluate structural support for offsets. The complete Building 01, its stair annex and hillside access remain design work.
+T1 remains in development. The current demonstration uses a rectangular perimeter and a 340 cm storey height. It does not evaluate structural support for offsets. The three shop widths describe a proposal. Fitted shops, interiors, rear access, windows spanning multiple bays and the final hillside connections remain design work.
 
 [Edit the floor plan](Building-Configurator.md) · [Read the design study](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-a-building-in-two-metre-bays/) · [Project overview](../README.md)
