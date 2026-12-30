@@ -2,7 +2,7 @@
 
 **In development** · Unreal Engine 5.9 · Environment art and technical art
 
-Project Confluence follows a hot, humid coastal city as rising seas push development up steep hillsides. Streets meet buildings at different heights. How could a block of flats adapt when a new pedestrian route brings customers to its second floor?
+Project Confluence is a personal environment art and technical art project set in a dense coastal city with steep hillsides and a hot, humid climate. As rising seas push more people uphill, how do established neighborhoods adapt? The focus is one district, where a walk home from the tram takes residents past shops and through a shaded arcade.
 
 [**Building System T1 Showcase**](https://youtu.be/baJkT14LD4M) · [**Project Case Study**](https://dull-pigeon.github.io/Technical-Art-Portfolio/projects/confluence/) · [**Development Note**](https://dull-pigeon.github.io/Technical-Art-Portfolio/notes/confluence-five-columns-three-shops-one-arcade/)
 

@@ -6,13 +6,13 @@ Project Confluence is an Unreal Engine 5 environment project about a dense coast
 
 ### Geography and Origins
 
-Confluence imagines a city built across mountainous islands. Steep slopes, natural terraces, river valleys, sheltered bays, and estuaries leave relatively little low-lying land suitable for development. The early city grew around natural harbors, river mouths, and coastal transport corridors. Ports, commerce, infrastructure, and dense housing occupied accessible lowlands, while smaller residential communities developed along hillside roads and terraces. Those earlier settlements remain part of the city alongside newer urban centers.
+Confluence imagines a city built across mountainous islands. Steep slopes, natural terraces, river valleys, sheltered bays, and estuaries leave relatively little low-lying land suitable for development. The early city grew around natural harbors, river mouths, and coastal transport corridors. Ports, commerce, infrastructure, and dense housing occupied accessible lowlands. Communities along hillside roads and terraces predate the rise in sea level. Some already had busy shopping streets with housing above the shops.
 
 ### A City Reshaped by Rising Seas
 
-Long-term sea-level rise is a principal driver of the city's historical transformation. Rising water, recurring floods, erosion, saltwater intrusion, and increasing infrastructure maintenance costs gradually made parts of the lowlands harder to sustain. Some of the original harbor and coastal districts became permanently submerged. Others remained in use through flood protection, improved drainage, infrastructure upgrades, and changes to existing buildings.
+As sea levels rose, parts of the lowlands gradually became harder to maintain. Some waterfront districts lost usable land. Others remained in use through flood protection, improved drainage, infrastructure upgrades, and changes to existing buildings.
 
-Population, commerce, and public services gradually concentrated on higher ground. Former hillside communities took on a larger urban role, and transport and public space evolved to connect neighborhoods at different elevations. Confluence takes place after generations of these changes. People still commute, shop, and live among older buildings, adapted infrastructure, and newer development. The scale and timescale of sea-level rise remain open in this speculative long-term setting.
+Population, commerce, and public services gradually concentrated on higher ground. The same hillside streets now have to accommodate more people walking to transit, shopping on the way home, and delivering supplies to local businesses.
 
 ### Different Forms of Adaptation
 
@@ -25,17 +25,19 @@ These strategies coexist across the city. Heat, humidity, heavy rainfall, limite
 
 ## Urban Structure
 
-The district blockout establishes three terrain levels. The 30 m, 50 m, and 70 m figures describe scene elevations. This vertical arrangement grew from the steep terrain, the changing viability of coastal land, increasing density, and the need to connect established communities with newer infrastructure. Vertical travel is part of routine trips between homes, shops, stations, and public spaces.
+From the coastal tram station, residents would take **V1** up to the main shopping street. The route continues past the shops under the arcade, then climbs via **V2** to the upper residential neighborhood.
 
-| Terrain level | District role |
+| Scene elevation | Role in the district |
 | --- | --- |
-| Coastal terrace, 30 m | A local tram corridor and station form the waterfront arrival point. |
-| Mixed-use terrace, 50 m | The neighborhood street brings together housing, shops, and leisure. Taller commercial and entertainment buildings are planned against the slope, with low-rise dining and outdoor uses on the seaward side. |
-| Residential terrace, 70 m | Housing and small neighborhood shops follow the higher terrain and its local terraces. |
+| +30 m | The coastal tram station and lower transport routes. |
+| +50 m | The main pedestrian level, with an established shopping street, arcades, mixed-use buildings, and a waterfront promenade. |
+| +70 m | The start of the upper residential neighborhood. Housing continues up the hillside. |
 
-Local trams serve the island's urban corridors. A separate cross-sea railway is part of the regional transport concept. The graybox establishes the terrain, building masses, and a provisional local tram alignment.
+These figures mark approximate terrain elevations in the scene. Finished floor levels can vary within each area. The amount of sea-level rise remains unspecified.
 
-V1 is the planned connection from the coastal arrival terrace to the mixed-use terrace. V2 connects the mixed-use terrace to the upper residential neighborhood in the district plan. The V2 proposal integrates an elevator with a mixed-use complex and uses its roof to connect to the residential level. Both connections are still being designed.
+The blockout establishes the terrain, building masses, and a provisional tram alignment. A separate cross-sea railway remains part of the regional transport concept.
+
+The current proposal for V2 combines shops and public services with a semi-open public route. Stairs and landings would climb between buildings on either side. The building forms, roof, upper platform, and possible elevator are still under study.
 
 ## Architectural Language
 
@@ -45,13 +47,15 @@ The three categories describe how buildings relate to the city's existing fabric
 | --- | --- |
 | **Inherited architecture** | Repeating bays, conventional openings, concrete, plaster, and masonry establish the older fabric. Repainting, local repairs, and restrained weathering show how occupied buildings have been maintained. |
 | **Retrofitted architecture** | Keep the original grid and main volume legible. Balconies, larger openings, shading, drainage, and external access can be added where they serve a purpose. Supports, joints, and differences in finish and weathering help distinguish the additions from the original building. |
-| **Newly built architecture** | Integrate climate response, vertical access, and public space from the outset. Metal shading and planted platforms are among the design options being explored. The proposed building and elevator connection illustrates how new construction could join existing terraces. |
+| **Newly built architecture** | Integrate climate response, vertical access, and public space from the outset. Metal shading and planted platforms are among the design options being explored. The V2 study explores how new buildings could frame a public route between existing terraces. |
 
 ### First Retrofit Building Study
 
-The first building study is a six-storey mixed-use building on the 50 m terrace beside the proposed V2 complex. The early massing study used a nominal envelope of 24 × 12 × 19.2 m. The [T1 demonstration](Space-driven-Building-System.md#one-frontage-three-ways-to-measure-it) keeps the 24 m frontage and uses a 3.4 m floor-to-floor interval. The design starts with a conventional hillside building with shops at street level and housing above. This original condition establishes the building's use, massing, structure, openings, and relationship to the street.
+**Original design.** Building 01 is a six-storey block on the +50 m street beside the proposed V2 route. Shops occupy the ground floor, with five floors of housing above. A continuous arcade shelters pedestrians from sun and heavy rain. The early massing study used a nominal envelope of 24 × 12 × 19.2 m.
 
-In the retrofit proposal, V2 changes pedestrian circulation. An elevated connection gives the second floor a commercial role. The adapted program provides two commercial floors and four residential floors while retaining the primary inherited structure. The six-storey demonstration tests a continuous arcade and recessed balconies. The shop layouts, elevated approach and connections to the original structure remain open design questions. The aim is for the building's plan, structure, joints, and materials to show what was retained and what changed.
+**T1 demonstration.** The [six-storey study](Space-driven-Building-System.md#one-frontage-three-ways-to-measure-it) keeps the 24 m frontage and uses a 3.4 m floor-to-floor interval. It tests how Spatial Units form facades, how the facades meet around a floor, and how the floors stack. The continuous arcade and recessed balconies illustrate two uses of a setback.
+
+**Retrofit proposal.** V2 could bring more foot traffic past Building 01, making it worthwhile for shops to expand upstairs. Customers would enter the shops from the arcade and take internal stairs to the second floor. Residents would keep a separate entrance and route to the four residential floors above. The study asks how to retain the existing structure, accommodate two commercial floors, and keep deliveries clear of residential access. The proposed layout has yet to be built and tested in Unreal.
 
 ## Design Philosophy
 
@@ -66,7 +70,7 @@ In the retrofit proposal, V2 changes pedestrian circulation. An elevated connect
 | Vary building proportions and openings within a shared bay standard. | The [Modular Building System T0](Modular-Building-System.md) assembles four facades, corners, and a roof. Designers control dimensions and author each facade layout per placed instance. | T0 accepted in UE5 on November 28, 2026. |
 | Keep the covered walk open as shopfronts change. | [Building System T1](Space-driven-Building-System.md) separates column spacing from wall spans. The [Building Configurator](Building-Configurator.md) edits the plan and applies it to one Unreal instance. | Demonstrated in UE 5.9. Development continues. |
 | Produce compatible facade parts for several opening sizes. | Wall Kit generates matching wall, frame, and glass meshes with consistent dimensions, pivots, and exports. [Tool documentation](../Tools/Blender/WallKit/README.md) | Implemented asset-authoring tool. |
-| Make the retrofit legible at street level and along elevated routes. | Develop the first building from its original structure and the proposed changes to its use and access. | Current architectural study. |
+| Expand the shops while keeping residential access independent. | Study how internal shop stairs and delivery routes fit the existing structure and arcade. | Retrofit proposal. |
 | Show what exposure and maintenance leave on a building. | A height-based wetness mask tests surface response at an adjustable waterline. The retrofit study will inform reusable materials for dampness, repainting, and differences between the existing fabric and later additions, followed by lighting and atmosphere studies. | Waterline material prototype. Building materials, lighting, and atmosphere are planned work. |
 | Extend the city beyond the authored district. | The distant Megacity could reuse proven building components to vary massing, skyline, and density in response to terrain and transport. | Long-term city-scale generation direction. |
 
