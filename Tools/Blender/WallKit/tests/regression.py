@@ -70,12 +70,13 @@ def main():
         from window_modular_kit.core.window_kit import PLAIN_WALL, WINDOW_WALL, asset_names, blend_filename, corner_offset
         from window_modular_kit.settings import PRESETS, parameters_from_settings
         addon.jobs.check_runtime()
-        assert addon.bl_info["version"]==(2,3,0)
+        assert addon.bl_info["version"]==(2,3,1)
         assert addon.bl_info["name"]=="Wall Kit"
         app_version = addon.bl_info["version"]
         settings = bpy.context.scene.window_modular_kit
         assert settings.output_mode=="PRODUCTION"
         assert settings.generation_mode==WINDOW_WALL
+        assert settings.preset=="160x150"
         settings.preset="160x150"
         settings.output_directory=str(output/"runs")
         scene=bpy.context.scene
@@ -147,7 +148,12 @@ def main():
         variants = {"80x60":(80,60,170), "90x120":(90,120,100), "160x150_Sill90":(160,150,90)}
         assert set(PRESETS)=={"120x140","160x150","160x230",*variants}
         enum = settings.bl_rna.properties["preset"].enum_items
-        assert [enum[key].value for key in ("120x140","160x150","160x230","CUSTOM")]==[0,1,2,3]
+        assert {item.identifier:item.value for item in enum} == {
+            "120x140":0, "160x150":1, "160x230":2, "CUSTOM":3,
+            "80x60":4, "90x120":5, "160x150_Sill90":6}
+        assert enum["80x60"].name == "Bathroom | 80 × 60 | Sill 170"
+        assert enum["90x120"].name == "Bedroom | 90 × 120 | Sill 100"
+        assert enum["160x150_Sill90"].name == "Dining | 160 × 150 | Sill 90"
         other_runs = {}
         for tag,dimensions in variants.items():
             settings.preset = tag
@@ -332,7 +338,7 @@ def main():
         check("all_historical_blend_and_FBX_hashes_preserved",len(previous))
         report["status"]="PASS"
         report["version"]=".".join(map(str,app_version))
-        report["unverified"]=["UE5 import, materials, collision and lighting", "GUI observation is recorded separately"]
+        report["unverified"]=["UE5 import, materials, collision and lighting", "Blender GUI visual inspection"]
     except Exception:
         report["error"]=traceback.format_exc()
         raise

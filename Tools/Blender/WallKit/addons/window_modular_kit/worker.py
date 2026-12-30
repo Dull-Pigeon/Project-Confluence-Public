@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dull-Pigeon
 
-"""Standalone background Blender orchestration; modeling and validator are project copies."""
+"""Generate, export and validate one Wall Kit job in a background Blender process."""
 from dataclasses import asdict, replace
 import hashlib
 import json
@@ -58,7 +58,7 @@ def shading_evidence(p,run):
     evidence["status"] = "PASS" if yes<=2e-4 else "FAIL"
     write_json(run/"shading_comparison.json",evidence)
     if evidence["status"]!="PASS":
-        raise RuntimeError("Confirmed shading stack did not pass this size's FBX normal check")
+        raise RuntimeError("Frame normals exceed the tolerance after FBX reimport for this opening size")
     return evidence
 
 

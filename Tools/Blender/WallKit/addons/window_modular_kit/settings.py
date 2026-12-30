@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dull-Pigeon
 
-"""Confirmed project presets are the single source of fixed standards."""
+"""Read shared wall, frame and glass settings from the bundled presets."""
 from dataclasses import asdict
 import json
 import math
@@ -15,7 +15,7 @@ PRESETS = {tag:json.loads((ROOT/"presets"/f"window_{tag}.json").read_text(encodi
 STANDARDS = {key:value for key,value in PRESETS["160x150"].items() if key not in VARIABLES}
 for tag,preset in PRESETS.items():
     if {key:value for key,value in preset.items() if key not in VARIABLES} != STANDARDS:
-        raise RuntimeError(f"Confirmed preset {tag} disagrees with fixed standards")
+        raise RuntimeError(f"Preset {tag} does not match the fixed Wall Kit parameters")
 
 
 def parameters_from_cm(width,height,sill):
@@ -27,12 +27,12 @@ def parameters_from_cm(width,height,sill):
     if sill<0:
         raise ValueError("Sill Height cannot be negative")
     if width>=STANDARDS["wall_width"]*100:
-        raise ValueError("Opening Width must be below 200cm")
+        raise ValueError("Opening Width must be below 200 cm")
     if height+sill>=STANDARDS["wall_height"]*100:
-        raise ValueError("Height + Sill must be below 320cm, keeping a top wall")
+        raise ValueError("Opening height plus sill height must be below 320 cm to leave wall above the opening")
     minimum_cm = 2*(STANDARDS["frame_visible_width"]+STANDARDS["bevel_width"])*100+.001
     if min(width,height)<=minimum_cm:
-        raise ValueError(f"Opening Width and Height must exceed {minimum_cm:.3f}cm for the frame/bevel")
+        raise ValueError(f"Opening Width and Height must exceed {minimum_cm:.3f} cm to accommodate the frame and bevel")
     p = Parameters(**STANDARDS,**dict(zip(VARIABLES,(value/100 for value in values))))
     p.validate()
     return p
@@ -43,7 +43,7 @@ def validate_fixed_parameters(data):
     p.validate()
     actual = asdict(p)
     if any(actual[key]!=value for key,value in STANDARDS.items()):
-        raise ValueError("Fixed standards differ from the confirmed project presets")
+        raise ValueError("Fixed standards do not match the bundled presets")
     return p
 
 

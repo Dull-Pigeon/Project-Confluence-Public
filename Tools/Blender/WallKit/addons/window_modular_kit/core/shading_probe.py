@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dull-Pigeon
 
-"""A/B test the same standard R01 frame with and without Weighted Normal.
+"""Compare the same frame with and without Weighted Normal.
 
-Diagnostic FBXs are isolated here; no .blend or alternative official asset is saved.
+This probe writes diagnostic FBXs and a comparison report.
 Measure large-plane corner normal deviation before and after FBX round trip.
 """
 from dataclasses import replace, asdict
@@ -49,7 +49,7 @@ def main():
     NAMES = asset_names(baseline)
     report = {"status":"FAIL","blender_version":bpy.app.version_string,"build_hash":bpy.app.build_hash.decode(),
               "parameters":asdict(baseline),"fbx_settings":{k:sorted(v) if isinstance(v,set) else v for k,v in FBX_SETTINGS.items()},
-              "scope":f"Same {asset_tag(baseline)} R01 frame only; diagnostic FBXs, not extra specifications",
+              "scope":f"Frame normal comparison for {asset_tag(baseline)} using diagnostic FBXs",
               "metric":"Max Euclidean difference of corner normal and geometric normal on faces area > 0.01m2",
               "normal_tolerance":2e-4,"variants":{}}
     for use_weighted in (False,True):

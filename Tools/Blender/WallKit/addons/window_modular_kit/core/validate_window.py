@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dull-Pigeon
 
-"""Independent on-disk .blend + FBX validation in a fresh Blender process.
+"""Validate the saved .blend and exported FBXs in background Blender.
 
 Never saves over the .blend or FBXs. Each invocation reserves a new report directory.
 Ray tests measure evaluated geometry; UV intersections use triangle clipping.
@@ -60,7 +60,7 @@ def compare_bounds(actual,expected):
 
 
 def tree_for(obj,p,mesh=None):
-    # Reuse the reviewed probe positions in the original centered basis.
+    # Subtract the corner offset to cast rays in centered coordinates.
     mesh = mesh or obj.data
     offset = corner_offset(p)
     return BVHTree.FromPolygons([obj.matrix_world @ v.co - offset for v in mesh.vertices],
@@ -387,7 +387,7 @@ def measured_120x140_parameter_match(record,p):
             near(coordinate,0)
     return {"wall_opening_frame_and_installation_match":True,"sill_height_m":p.sill_height,
             "frame_visible_width_m":p.frame_visible_width,"frame_depth_m":p.frame_depth,
-            "glass_source":"No original glass reference; 8mm/10mm-overlap/centered parameters approved explicitly by user"}
+            "glass_source":"The design specifies 8 mm glass centered in the frame with 10 mm overlap per edge. No original glass reference was available."}
 
 
 def modifier_policy(obj,p=None):
@@ -418,10 +418,10 @@ def weighted_normal_evidence(run,manifest,p):
     without = evidence["variants"]["without_weighted_normal"]["FBX_reimport"]["max_large_plane_normal_error"]
     with_weighted = evidence["variants"]["with_weighted_normal"]["FBX_reimport"]["max_large_plane_normal_error"]
     require(with_weighted<=TOL["normal"] and (retained_standard or (without>TOL["normal"] and with_weighted<without*.1)),
-            "Weighted Normal did not prove improved large-plane normals")
+            "Frame normals failed the applicable FBX tolerance or improvement check")
     return {"weighted_normal_retained":True,"without_weighted_normal_error":without,
             "with_weighted_normal_error":with_weighted,"tolerance":TOL["normal"],
-            "scope":"Measured normal improvement after same-size FBX roundtrip; GUI highlight inspection still pending"}
+            "scope":"Comparison of frame normals after FBX reimport at the same size. Inspect highlights in Blender."}
 
 
 def wall_modular_edges(obj,p):
@@ -551,7 +551,7 @@ def fbx_metadata(path,expected_vertices):
               for p in props.elems if p.id==b"P"}
     near(values["UnitScaleFactor"],100,1e-6)  # FBX centimeters per authored meter.
     axes = tuple(values[key] for key in ("UpAxis","UpAxisSign","FrontAxis","FrontAxisSign","CoordAxis","CoordAxisSign"))
-    require(axes==(2,1,1,1,0,-1),"FBX axes differ from the reviewed R01 exporter")
+    require(axes==(2,1,1,1,0,-1),"FBX axes differ from the R01 export convention")
     objects = next(c for c in root.elems if c.id==b"Objects")
     model, = [c for c in objects.elems if c.id==b"Model"]
     geometry, = [c for c in objects.elems if c.id==b"Geometry"]
@@ -602,15 +602,15 @@ def main():
     report = {"status":"FAIL","revision":REVISION,"started_utc":datetime.now(timezone.utc).isoformat(),
               "run_directory":str(run),"blender_version":bpy.app.version_string,
               "tolerances":TOL,"checks":[],
-              "unverified":[{"item":"Blender GUI visual review of new specification","status":"UNVERIFIED"},
+              "unverified":[{"item":"Visual inspection in Blender","status":"UNVERIFIED"},
                             {"item":"UE5 import/materials/collision/lighting","status":"UNVERIFIED"}],
               "manual_blender":["Inspect front/back opening, frame miters, bevel highlights and glass seating",
                                 "Toggle SOURCE/EXPORT visibility one at a time; confirm silhouette and smooth shading",
-                                "Inspect UV0 in UV Editor with a checker texture; approve before other specifications"],
+                                "Inspect UV0 in the UV Editor using a checker texture."],
               "manual_ue5":["Import separately and compare centimeter dimensions with the measured bounds table",
                              "Confirm pivot, axis/facing, smoothing/tangents and material transparency",
-                             "Choose collision suitable for the opening; automatic convex hull may block it",
-                             "Decide Lumen/Nanite/glass, lightmap UV1 and lightmap resolution in the actual target workflow"]}
+                             "Choose collision that preserves the opening. An automatic convex hull may block it.",
+                             "Check Lumen, Nanite, glass rendering, lightmap UV1 and lightmap resolution in the target project."]}
     def check(label,fn):
         try:
             details = fn()
@@ -654,7 +654,7 @@ def main():
             check("safety/handmade_120x140_reference_FBX_hashes_unchanged",lambda:preserve_handmade_reference(opts.reference_measurements))
             if not plain and asset_tag(p)=="120x140_Sill_90":
                 check("120x140/measured_handmade_reference_parameters_match",lambda:measured_120x140_parameter_match(opts.reference_measurements,p))
-                report["unverified"].append({"item":"Original handmade glass dimensions (reference absent); new glass uses explicitly user-approved parameters","status":"UNVERIFIED"})
+                report["unverified"].append({"item":"Glass dimensions follow the design specification. No original glass reference was available for comparison.","status":"UNVERIFIED"})
         if not plain:
             check("frame/Weighted_Normal_retention_justified_by_AB_roundtrip",lambda:weighted_normal_evidence(run,manifest,p))
         bpy.ops.wm.open_mainfile(filepath=str(run/BLEND_FILENAME))
@@ -836,14 +836,14 @@ def main():
     failed = sum(c["status"]!="PASS" for c in report["checks"])
     report["status"] = "PASS" if failed==0 else "FAIL"
     report["summary"] = {"passed":len(report["checks"])-failed,"failed":failed,
-                         "meaning":"Automated checks only; human Blender and UE5 reviews are pending"}
+                         "meaning":"Automated checks only. Visual inspection in Blender and UE5 integration remain unverified."}
     report["finished_utc"] = datetime.now(timezone.utc).isoformat()
     with (report_dir/"validation_report.json").open("x",encoding="utf-8") as stream:
         json.dump(report,stream,indent=2,ensure_ascii=False)
     lines = [f"# Wall Kit R{REVISION} validation", "", f"Automated result: **{report['status']}**",
              f"Specification: {report.get('asset_tag','unknown')}",
              f"Passed: {len(report['checks'])-failed}; failed: {failed}","",
-             "This is not GUI or UE5 approval.","", "Measured dimensions, origins, UVs and modifiers:","",
+             "Inspect the model in Blender and verify integration in UE5 separately.","", "Measured dimensions, origins, UVs and modifiers:","",
              "| Mesh | Size X/Y/Z (m) | Y range (m) | Origin / Scale | UV | SOURCE modifiers | EXPORT modifiers |",
              "| --- | --- | --- | --- | --- | --- | --- |"]
     for name,item in report.get("asset_measurements",{}).items():

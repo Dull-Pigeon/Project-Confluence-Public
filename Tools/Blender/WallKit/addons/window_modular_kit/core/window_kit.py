@@ -54,21 +54,21 @@ def blend_filename(p):
 
 
 def require_authorized_production(p):
-    """Restrict the standalone CLI to approved builds and protect the original 160x150."""
+    """Validate dimensions and fixed parameters supported by the legacy standalone CLI."""
     p.validate()
     specification = (p.opening_width,p.opening_height,p.sill_height)
-    if not any(all(abs(a-b)<1e-9 for a,b in zip(specification,approved))
-               for approved in ((1.6,2.3,0.0),(1.2,1.4,0.9),(.8,.6,1.7),(.9,1.2,1.),(1.6,1.5,.9))):
-        raise ValueError("Unsupported CLI dimensions or protected original 160x150 with 80 cm sill")
-    confirmed = dict(wall_width=2.0,wall_depth=.2,wall_height=3.2,
+    if not any(all(abs(a-b)<1e-9 for a,b in zip(specification,supported))
+               for supported in ((1.6,2.3,0.0),(1.2,1.4,0.9),(.8,.6,1.7),(.9,1.2,1.),(1.6,1.5,.9))):
+        raise ValueError("Unsupported dimensions for the standalone CLI. Use the Wall Kit panel for standard and custom window configurations.")
+    fixed = dict(wall_width=2.0,wall_depth=.2,wall_height=3.2,
                      frame_visible_width=.08,frame_depth=.08,frame_center_y=0,
                      bevel_width=.005,bevel_segments=3,smooth_angle_degrees=45,
                      glass_thickness=.008,glass_overlap=.01,glass_center_offset_y=0,
                      wall_uv_cube_size=2)
-    if any(abs(getattr(p,key)-value)>1e-9 for key,value in confirmed.items()):
-        raise ValueError("Production parameters differ from the confirmed Wall Kit standard")
+    if any(abs(getattr(p,key)-value)>1e-9 for key,value in fixed.items()):
+        raise ValueError("The standalone CLI requires the fixed Wall Kit parameters")
     if not p.frame_use_weighted_normals:
-        raise ValueError("Preserve the confirmed frame shading stack including evidenced Weighted Normal")
+        raise ValueError("The standalone CLI requires Weighted Normal on the frame")
 
 
 @dataclass(frozen=True)
@@ -112,9 +112,9 @@ class Parameters:
         if 2 * self.frame_visible_width >= min(self.opening_width, self.opening_height):
             raise ValueError("Frame leaves no clear opening")
         if min(self.opening_width,self.opening_height) <= 2*(self.frame_visible_width+self.bevel_width)+1e-5:
-            raise ValueError("Opening must exceed 17.001cm to preserve the 8cm frame and full 5mm bevel")
+            raise ValueError("Opening must exceed 17.001 cm to preserve the 8 cm frame and full 5 mm bevel")
         if (self.wall_width-self.opening_width)/2 < 1e-5 or self.wall_height-self.sill_height-self.opening_height < 1e-5:
-            raise ValueError("Keep at least 0.001cm of wall at each side and above the opening")
+            raise ValueError("Keep at least 0.001 cm of wall at each side and above the opening")
         if not 0 <= self.glass_overlap < self.frame_visible_width - self.bevel_width:
             raise ValueError("Glass overlap must stay inside frame rail")
         if self.bevel_segments != int(self.bevel_segments) or self.bevel_segments < 1:
@@ -201,7 +201,7 @@ def finish_surface(obj, p, bevel=True, weighted_normals=False):
         modifier.limit_method = "ANGLE"
         modifier.angle_limit = math.radians(30)
         modifier.affect = "EDGES"
-        # Stable non-sliding profile; wall has no bevel in Revision 01.
+        # Disable loop sliding to preserve the frame profile.
         modifier.loop_slide = False
         modifier.use_clamp_overlap = True
         modifier.harden_normals = True
@@ -219,7 +219,7 @@ def finish_surface(obj, p, bevel=True, weighted_normals=False):
     angle_inputs = [item for item in smooth.node_group.interface.items_tree
                     if item.item_type == "SOCKET" and item.in_out == "INPUT" and item.name == "Angle"]
     if len(angle_inputs) != 1:
-        raise RuntimeError("Cannot identify Smooth by Angle Angle socket")
+        raise RuntimeError("Cannot identify the Angle input on Smooth by Angle")
     getattr(smooth.properties.inputs, angle_inputs[0].identifier).value = math.radians(p.smooth_angle_degrees)
     obj["smooth_angle_degrees"] = p.smooth_angle_degrees
     return obj
@@ -358,9 +358,9 @@ def build(p):
     for obj, mat in zip(sources,mats):
         obj.data.materials.append(mat)
     copies = [export_copy(obj, name, exports, p) for obj,name in zip(sources,asset_names(p))]
-    # Keep the reviewed Boolean, bevel and UV authoring in the original basis.
+    # Apply the pivot offset after Boolean, bevel and UV operations in centered coordinates.
     # Translate mesh data only, including the Boolean operand, so no FBX node
-    # transform is needed and all six meshes keep identical object transforms.
+    # transform is needed and all meshes keep identical object transforms.
     offset = corner_offset(p)
     translation = Matrix.Translation(offset)
     for obj in (*sources, *copies, *helpers.objects):
@@ -370,6 +370,6 @@ def build(p):
     scene["window_kit_revision"] = REVISION
     scene["window_kit_pivot"] = PIVOT_CONVENTION
     scene["window_kit_generation_mode"] = p.generation_mode
-    scene["review_status"] = "AUTOMATED VALIDATION REQUIRED; GUI AND UE5 REVIEW PENDING"
+    scene["review_status"] = "Automated checks run separately. Visual inspection and engine integration require manual verification."
     configure_view(offset)
     return sources, copies, cutter

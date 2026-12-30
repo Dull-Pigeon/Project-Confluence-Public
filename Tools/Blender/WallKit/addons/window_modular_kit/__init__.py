@@ -15,7 +15,7 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 bl_info = {
-    "name":"Wall Kit", "author":"Dull-Pigeon (with AI assistance)", "version":(2,3,0),
+    "name":"Wall Kit", "author":"Dull-Pigeon (with AI assistance)", "version":(2,3,1),
     "blender":(5,2,3), "location":"3D Viewport > Sidebar > Wall Kit",
     "description":"Generate, export and validate plain walls and window assemblies from centimeter inputs",
     "category":"Object",
@@ -45,14 +45,14 @@ class WMK_Settings(bpy.types.PropertyGroup):
     wall_width_cm: FloatProperty(name="Width (cm)",default=200,precision=2,step=100,soft_min=0)
     wall_height_cm: FloatProperty(name="Height (cm)",default=320,precision=2,step=100,soft_min=0)
     wall_thickness_cm: FloatProperty(name="Thickness (cm)",default=20,precision=2,step=100,soft_min=0)
-    # Blender stores enum numbers in saved scenes. Keep the four original values.
+    # Blender stores enum numbers in saved scenes. Keep every identifier and number stable.
     preset: EnumProperty(name="Preset",items=[
-        ("120x140","120 x 140 | Sill 90","Standard window",0),
-        ("160x150","160 x 150 | Sill 80","Standard window",1),
-        ("160x230","160 x 230 | Sill 0","Floor opening",2),
-        ("80x60","B01 L1 | 80 x 60 | Sill 170","Bathroom high window",4),
-        ("90x120","B01 L2 | 90 x 120 | Sill 100","Main bedroom desk window",5),
-        ("160x150_Sill90","B01 R1 | 160 x 150 | Sill 90","Dining room window",6),
+        ("120x140","120 × 140 | Sill 90","Standard window",0),
+        ("160x150","160 × 150 | Sill 80","Standard window",1),
+        ("160x230","160 × 230 | Sill 0","Floor opening",2),
+        ("80x60","Bathroom | 80 × 60 | Sill 170","High bathroom window with a 170 cm sill",4),
+        ("90x120","Bedroom | 90 × 120 | Sill 100","Bedroom window with a 100 cm sill to allow for a desk",5),
+        ("160x150_Sill90","Dining | 160 × 150 | Sill 90","Dining room window with a 90 cm sill",6),
         ("CUSTOM","Custom","Enter opening dimensions in cm",3)],default="160x150",update=apply_preset)
     opening_width_cm: FloatProperty(name="Opening Width (cm)",default=PRESETS["160x150"]["opening_width"]*100,precision=2,step=100,soft_min=0)
     opening_height_cm: FloatProperty(name="Opening Height (cm)",default=PRESETS["160x150"]["opening_height"]*100,precision=2,step=100,soft_min=0)
@@ -88,7 +88,7 @@ class WMK_OT_generate(bpy.types.Operator):
             return {"CANCELLED"}
         if not bpy.app.background and not bpy.app.timers.is_registered(jobs.poll):
             bpy.app.timers.register(jobs.poll,first_interval=.25)
-        self.report({"INFO"},"Wall Kit started; result status appears in the panel")
+        self.report({"INFO"},"Wall Kit started. Check the panel for results.")
         return {"FINISHED"}
 
 

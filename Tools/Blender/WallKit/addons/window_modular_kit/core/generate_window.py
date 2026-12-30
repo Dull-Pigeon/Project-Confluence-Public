@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dull-Pigeon
 
-"""Create exactly one sample and three FBXs, always in a fresh numbered directory."""
+"""Generate one window assembly and three FBXs in a new numbered directory."""
 import argparse
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -121,12 +121,12 @@ def main():
                               "Frame visible width is the nominal rail cross-section before 5mm bevel",
                               "Wall depth Y=0 to 0.2m, frame centered at Y=0.1m with range 0.06 to 0.14m",
                               "Wall Boolean only: no Bevel, no Weighted Normal; square modular edges",
-                              "Frame: Bevel + optional evidenced Weighted Normal + Smooth by Angle; see A/B comparison",
+                              "Frame uses Bevel, Weighted Normal and Smooth by Angle. See the shading comparison.",
                               "Glass overlaps each frame rail by 10mm, intentionally buried inside frame",
                               "Glass is solid 8mm, centered in frame depth; no bevel on glass",
                               "Wall UV0: Cube Projection size 2m, clip off, scale to bounds off; tiling/overlap intentional",
                               "Frame and glass UV0: Smart Project, unique per mesh"],
-            "manual_review_required":["Blender GUI", "UE5 import in a separate review project"],
+            "manual_review_required":["Blender GUI", "UE5 import in a separate test project"],
         })
         print("GENERATION_COMPLETE_VALIDATION_PENDING",flush=True)
     except Exception:
